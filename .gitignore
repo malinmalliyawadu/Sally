@@ -1,0 +1,13 @@
+.DS_Store
+*.xcodeproj
+xcuserdata/
+DerivedData/
+.build/
+.swiftpm/
+build/
+*.xcresult
+__pycache__/
+*.pyc
+Tools/pipeline/.cache/
+.env
+.claude/settings.local.json
