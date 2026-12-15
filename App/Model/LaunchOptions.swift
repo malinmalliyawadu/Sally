@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import SallyCore
 
@@ -53,10 +54,14 @@ import SallyCore
 ///   show the Trip screen as if the trip log were in that state, whatever the permission is.
 /// - `-sallyIdea <n>`: open Today on idea n (0 is the first poster).
 /// - `-sallyLightUp`: play the light coming up on Today again, even if it already has today.
+/// - `-sallyTilt <x>,<y>`: hold the posters' tilt parallax at that eye (each -1...1, positive
+///   right and down) instead of following the phone; the simulator has no motion.
 /// - `-sallyLens <sleep|see|shower|food|diesel|yours|toilet|showers|water|dump>`: open the map
 ///   on that lens. `-sallySpan <km>` sets how wide the map looks, `-sallyPitch <deg>` tilts it,
 ///   and `-sallyMapSelect <index>` brings that card to the front. Any of them skips the map's
 ///   opening flight.
+/// - `-sallyPosterStats`: print how long each poster takes to read, compose, paint and save
+///   (`SALLY_POSTER` on stdout).
 /// - `-sallyMapStats`: print the map's frame counts and costs each second it moves
 ///   (`SALLY_MAP` on stdout).
 /// - `-sallyMeasureLaunch`: print launch-to-ready time and memory footprint once the data
@@ -98,11 +103,13 @@ nonisolated struct LaunchOptions: Sendable {
     var mapPitch: Double?
     var mapSelect: Int?
     var mapStats = false
+    var posterStats = false
 
     /// True when a launch argument sets up the map, so it skips its opening flight.
     var setsUpMap: Bool { mapLens != nil || mapSpan != nil || mapPitch != nil || mapSelect != nil }
     var ideaPage: Int?
     var replayLightUp = false
+    var tilt: CGVector?
     var stayIndex: Int?
     var seedTripStays: Int?
     var tripState: String?
@@ -168,8 +175,13 @@ nonisolated struct LaunchOptions: Sendable {
         options.mapPitch = value("sallyPitch").flatMap(Double.init)
         options.mapSelect = value("sallyMapSelect").flatMap { Int($0) }
         options.mapStats = arguments.contains("-sallyMapStats")
+        options.posterStats = arguments.contains("-sallyPosterStats")
         options.ideaPage = value("sallyIdea").flatMap { Int($0) }
         options.replayLightUp = arguments.contains("-sallyLightUp")
+        if let raw = value("sallyTilt") {
+            let parts = raw.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            if parts.count == 2 { options.tilt = CGVector(dx: parts[0], dy: parts[1]) }
+        }
         options.stayIndex = value("sallyStay").flatMap { Int($0) }
         options.seedTripStays = value("sallySeedTripStays").flatMap { Int($0) }
         options.tripState = value("sallyTripState")?.lowercased()

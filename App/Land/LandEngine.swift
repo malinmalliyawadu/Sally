@@ -12,6 +12,13 @@ nonisolated final class LandEngine: @unchecked Sendable {
     let device: MTLDevice
     let queue: MTLCommandQueue
     let posterPipeline: MTLRenderPipelineState
+    /// The poster shader writing its depth layer (one float per pixel). Nil leaves posters flat
+    /// under tilt.
+    let depthPipeline: MTLRenderPipelineState?
+    /// Draws a poster's land moved by the tilt (`parallax_fs`). Nil leaves posters flat.
+    let parallaxPipeline: MTLRenderPipelineState?
+    /// Turns the depth layer's inverse distances into nearness (`depth_nearness`).
+    let nearnessPipeline: MTLComputePipelineState?
     let heights: MTLTexture
     /// The poster ray cast's pyramid of maximum heights: cells of 4 texels at level 0.
     let heightMax: MTLTexture
@@ -92,6 +99,13 @@ nonisolated final class LandEngine: @unchecked Sendable {
         self.queue = queue
         self.library = library
         self.posterPipeline = posterPipeline
+        self.depthPipeline = try? Self.makePosterPipeline(device: device, library: library, format: .r32Float)
+        let parallax = MTLRenderPipelineDescriptor()
+        parallax.vertexFunction = library.makeFunction(name: "fullscreen_vs")
+        parallax.fragmentFunction = library.makeFunction(name: "parallax_fs")
+        parallax.colorAttachments[0].pixelFormat = .bgra8Unorm
+        self.parallaxPipeline = try? device.makeRenderPipelineState(descriptor: parallax)
+        self.nearnessPipeline = library.makeFunction(name: "depth_nearness").flatMap { try? device.makeComputePipelineState(function: $0) }
         self.heights = heights
         self.heightMax = heightMax
         self.water = water
@@ -304,11 +318,12 @@ nonisolated final class LandEngine: @unchecked Sendable {
         return tex
     }
 
-    private static func makePosterPipeline(device: MTLDevice, library: MTLLibrary) throws -> MTLRenderPipelineState {
+    private static func makePosterPipeline(device: MTLDevice, library: MTLLibrary,
+                                           format: MTLPixelFormat = .rgba8Unorm) throws -> MTLRenderPipelineState {
         let d = MTLRenderPipelineDescriptor()
         d.vertexFunction = library.makeFunction(name: "fullscreen_vs")
         d.fragmentFunction = library.makeFunction(name: "poster_fs")
-        d.colorAttachments[0].pixelFormat = .rgba8Unorm
+        d.colorAttachments[0].pixelFormat = format
         return try device.makeRenderPipelineState(descriptor: d)
     }
 

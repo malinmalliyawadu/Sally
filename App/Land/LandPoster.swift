@@ -14,6 +14,8 @@ import SwiftUI
 ///   interest above it.
 /// - `van`: nil for no van; 0...1 is Sally driving in along the road from the left edge, 1 is
 ///   parked. Animates smoothly when SwiftUI animates it.
+/// - `tilts`: turning the phone moves the eye a little, and every pixel of the land moves by
+///   its own distance (see `LandDepth`, `PosterTilt`). Not under Reduce Motion.
 struct LandPoster: View {
     let subject: PosterSubject
     let light: LandLight
@@ -22,9 +24,10 @@ struct LandPoster: View {
     let shift: CGFloat
     let floor: CGFloat
     let van: Double?
+    let tilts: Bool
 
     init(_ subject: PosterSubject, light: LandLight, horizon: CGFloat = 0.5, rises: Bool = false, shift: CGFloat = 0,
-         floor: CGFloat = 1, van: Double? = nil) {
+         floor: CGFloat = 1, van: Double? = nil, tilts: Bool = true) {
         self.subject = subject
         self.light = light
         self.horizon = horizon
@@ -32,6 +35,7 @@ struct LandPoster: View {
         self.shift = shift
         self.floor = floor
         self.van = van
+        self.tilts = tilts
     }
 
     /// Extra width on each side, as a fraction of the width, so parallax never shows an edge.
@@ -44,6 +48,8 @@ struct LandPoster: View {
     /// 0 shows the earlier light, 1 the light now.
     @State private var progress: CGFloat = 1
     @State private var hasRisen = false
+    @State private var isOnScreen = false
+    @State private var isWatchingTilt = false
 
     private var hill: Bool { floor < 1 || van != nil }
 
@@ -72,6 +78,9 @@ struct LandPoster: View {
                 await load(size: size)
             }
         }
+        .onAppear { isOnScreen = true; watchTilt() }
+        .onDisappear { isOnScreen = false; watchTilt() }
+        .onChange(of: reduceMotion) { watchTilt() }
         .accessibilityElement()
         .accessibilityLabel(Text(subject.name))
         .accessibilityAddTraits(.isImage)
@@ -100,42 +109,8 @@ struct LandPoster: View {
     }
 
     private func layers(_ art: LandArt, size: CGSize, discRise: CGFloat) -> some View {
-        let full = size.width * (1 + 2 * Self.overscan)
-        let base = -size.width * Self.overscan
-        let s = reduceMotion ? 0 : max(-1, min(1, shift))
-        let travel = size.width * Self.overscan
-        return ZStack(alignment: .topLeading) {
-            Image(decorative: art.sky, scale: 1)
-                .resizable()
-                .frame(width: full, height: size.height)
-                .offset(x: base - s * travel * 0.25)
-            if let disc = art.disc, let shadow = disc.shadow {
-                Circle()
-                    .fill(shadow.color)
-                    .frame(width: disc.radius * 2 * full, height: disc.radius * 2 * full)
-                    .position(x: disc.center.x * full, y: disc.center.y * size.height)
-                    .frame(width: full, height: size.height, alignment: .topLeading)
-                    .offset(x: base - s * travel * 0.45,
-                            y: discRise * max(0, size.height * horizon - disc.center.y * size.height + disc.radius * full * 1.2))
-            }
-            if let disc = art.disc {
-                LandDiscShape(disc: disc)
-                    .fill(disc.ink.color)
-                    .frame(width: full, height: size.height)
-                    .offset(x: base - s * travel * 0.45,
-                            y: discRise * max(0, size.height * horizon - disc.center.y * size.height + disc.radius * full * 1.2))
-            }
-            Image(decorative: art.land, scale: 1)
-                .resizable()
-                .frame(width: full, height: size.height)
-                .offset(x: base - s * travel)
-            if let scenery = art.scenery {
-                let layout = LandSceneryCache.layout(scenery, size: size, horizon: art.horizon, floor: floor, hill: hill, van: van != nil)
-                LandNearLayer(layout: layout, scenery: scenery, progress: van ?? 0, showsVan: van != nil, size: size)
-                    .offset(x: -s * travel * 1.25)
-            }
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        LandLayers(art: art, size: size, discRise: discRise, horizon: horizon, floor: floor, hill: hill, van: van,
+                   shift: reduceMotion ? 0 : max(-1, min(1, shift)), tilts: tilts && !reduceMotion)
     }
 
     /// Art painted for another shape (a sheet still opening, say) would show stretched: the
@@ -144,6 +119,14 @@ struct LandPoster: View {
         guard art.size.height > 0, size.height > 0 else { return false }
         let wanted = size.width * (1 + 2 * Self.overscan) / size.height
         return abs(art.size.width / art.size.height / wanted - 1) < 0.02
+    }
+
+    /// Keeps the gyro running while this poster is on screen and tilts.
+    private func watchTilt() {
+        let wanted = isOnScreen && tilts && !reduceMotion
+        guard wanted != isWatchingTilt else { return }
+        isWatchingTilt = wanted
+        if wanted { PosterTilt.shared.startWatching() } else { PosterTilt.shared.stopWatching() }
     }
 
     private func load(size: CGSize) async {
@@ -175,6 +158,84 @@ struct LandPoster: View {
     }
 }
 
+/// The art's layers, each moved by the pager's shift and the eye's tilt. Only the pieces that
+/// move (`TiltOffset`, `LandTiltedLand`) read the eye, so a tilt redraws nothing else.
+private struct LandLayers: View {
+    let art: LandArt
+    let size: CGSize
+    let discRise: CGFloat
+    let horizon: CGFloat
+    let floor: CGFloat
+    let hill: Bool
+    let van: Double?
+    let shift: CGFloat
+    let tilts: Bool
+
+    var body: some View {
+        let full = size.width * (1 + 2 * LandPoster.overscan)
+        let base = -size.width * LandPoster.overscan
+        let s = shift
+        let travel = size.width * LandPoster.overscan
+        let lift = discRise * (art.disc.map { max(0, size.height * horizon - $0.center.y * size.height + $0.radius * full * 1.2) } ?? 0)
+        return ZStack(alignment: .topLeading) {
+            Image(decorative: art.sky, scale: 1)
+                .resizable()
+                .frame(width: full, height: size.height)
+                .offset(x: base - s * travel * 0.25)
+                .modifier(TiltOffset(nearness: 0, tilts: tilts))
+            if let disc = art.disc, let shadow = disc.shadow {
+                Circle()
+                    .fill(shadow.color)
+                    .frame(width: disc.radius * 2 * full, height: disc.radius * 2 * full)
+                    .position(x: disc.center.x * full, y: disc.center.y * size.height)
+                    .frame(width: full, height: size.height, alignment: .topLeading)
+                    .offset(x: base - s * travel * 0.45, y: lift)
+                    .modifier(TiltOffset(nearness: 0, tilts: tilts))
+            }
+            if let disc = art.disc {
+                LandDiscShape(disc: disc)
+                    .fill(disc.ink.color)
+                    .frame(width: full, height: size.height)
+                    .offset(x: base - s * travel * 0.45, y: lift)
+                    .modifier(TiltOffset(nearness: 0, tilts: tilts))
+            }
+            land(width: full)
+                .offset(x: base - s * travel)
+            if let scenery = art.scenery {
+                let layout = LandSceneryCache.layout(scenery, size: size, horizon: art.horizon, floor: floor, hill: hill, van: van != nil)
+                LandNearLayer(layout: layout, scenery: scenery, progress: van ?? 0, showsVan: van != nil, size: size)
+                    .offset(x: -s * travel * 1.25)
+                    .modifier(TiltOffset(nearness: LandDepth.nearLayer, tilts: tilts))
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+
+    /// The land, each pixel moved by its own nearness when it tilts.
+    @ViewBuilder
+    private func land(width: CGFloat) -> some View {
+        if tilts, let depth = art.depth {
+            LandTiltedLand(land: art.land, depth: depth)
+                .frame(width: width, height: size.height)
+        } else {
+            Image(decorative: art.land, scale: 1)
+                .resizable()
+                .frame(width: width, height: size.height)
+        }
+    }
+}
+
+/// Moves a layer at `nearness` with the eye (see `LandDepth.offset`).
+private struct TiltOffset: ViewModifier {
+    let nearness: CGFloat
+    let tilts: Bool
+
+    func body(content: Content) -> some View {
+        let o = tilts ? LandDepth.offset(nearness: nearness, eye: PosterTilt.shared.eye) : .zero
+        content.offset(x: o.width, y: o.height)
+    }
+}
+
 /// The near layer: the hill and road, Sally on the road, and the plants in front of her.
 /// Only Sally's place animates; the shapes are laid out once per size.
 private struct LandNearLayer: View, Animatable {
@@ -183,6 +244,9 @@ private struct LandNearLayer: View, Animatable {
     var progress: Double
     let showsVan: Bool
     let size: CGSize
+    /// Drawn this far past each side edge (the shapes run on to 15% past it), so moving the
+    /// layer with the pager or the tilt never shows its edge.
+    var bleed: CGFloat { size.width * 0.15 }
 
     var animatableData: Double {
         get { progress }
@@ -192,10 +256,14 @@ private struct LandNearLayer: View, Animatable {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Canvas { ctx, _ in
+                ctx.translateBy(x: bleed, y: 0)
                 if let hill = layout.hill { ctx.fill(Path(hill), with: .color(Ink(scenery.hillInk).color)) }
                 if let rim = layout.hillLit { ctx.fill(Path(rim), with: .color(Ink(scenery.hillLit).color)) }
                 if let road = layout.road { ctx.fill(Path(road), with: .color(Ink(scenery.roadInk).color)) }
             }
+            .frame(width: size.width + 2 * bleed, height: size.height)
+            .frame(width: size.width, height: size.height, alignment: .leading)
+            .offset(x: -bleed)
             if showsVan, let place = LandScenery.vanPlacement(progress: CGFloat(progress), layout: layout, size: size) {
                 let w = size.width * LandScenery.vanWidth
                 let h = w / LandScenery.vanAspect
@@ -212,10 +280,14 @@ private struct LandNearLayer: View, Animatable {
                 }
             }
             Canvas { ctx, _ in
+                ctx.translateBy(x: bleed, y: 0)
                 ctx.fill(Path(layout.plants), with: .color(Ink(scenery.plantInk).color))
                 ctx.fill(Path(layout.plantsLit), with: .color(Ink(scenery.plantLit).color))
                 ctx.fill(Path(layout.flowers), with: .color(Ink(scenery.flowerInk).color))
             }
+            .frame(width: size.width + 2 * bleed, height: size.height)
+            .frame(width: size.width, height: size.height, alignment: .leading)
+            .offset(x: -bleed)
         }
         .frame(width: size.width, height: size.height)
         .allowsHitTesting(false)

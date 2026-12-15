@@ -364,7 +364,7 @@ Every button is Liquid Glass: `glassFace(tint, in: shape)` lays interactive glas
 - **Number entry:** the system decimal pad on a plain field (the diesel price). No custom keypads.
 
 ### The poster (signature)
-`LandPoster` composes the Metal-drawn land with the sky bands, the sun or moon disc, plants, the road and the white Sprinter (`SprinterMark`), then `PosterTitle` sets the name in the light's title ink. Swiping between ideas moves sky, land and plants at different rates against the title. The first poster of the day starts in its earlier light and climbs to now over 1.2 s, once a day. On the map, after dark the land switches to night inks and camps become sunlight lamps.
+`LandPoster` composes the Metal-drawn land with the sky bands, the sun or moon disc, plants, the road and the white Sprinter (`SprinterMark`), then `PosterTitle` sets the name in the light's title ink. Swiping between ideas moves sky, land and plants at different rates against the title. Turning the phone moves the eye a little into the poster: each pixel of land moves by its real distance (a depth layer painted with the poster), so near ridges slide over far ones, the sky and sun barely move, and the plants, road and Sally move most. It settles back to the painted view about 2 s after the phone is still. The first poster of the day starts in its earlier light and climbs to now over 1.2 s, once a day. On the map, after dark the land switches to night inks and camps become sunlight lamps.
 
 ### Empty states
 `EmptyState`: a quiet pictogram, a Gabarito heading, one line that says what to do, and at most one ink button. It gives direction; it does not apologise.
@@ -380,7 +380,7 @@ Every button is Liquid Glass: `glassFace(tint, in: shape)` lays interactive glas
 - **Do** set text on a sky in the light's `titleInk` or `secondaryInk`, so it reads against its own light.
 - **Do** use Gabarito only for names, titles and figures, with tabular numerals, and SF Pro for the rest, in sentence case.
 - **Do** use the system tab bar with Search as the detached trailing button.
-- **Do** honour Reduce Motion: no light-up, no parallax, no camera flight, crossfades in place of movement, dimming in place of the press.
+- **Do** honour Reduce Motion: no light-up, no parallax or tilt, no camera flight, crossfades in place of movement, dimming in place of the press.
 - **Do** say only what the data says: hours only as the data gives them and a quiet unknown when it has none, camp fees as the source gives them, "Check the signs on site" on every freedom or unknown-fee camp, diesel prices only as Malin logged them, with their age.
 
 ### Don't:

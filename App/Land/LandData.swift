@@ -228,6 +228,37 @@ nonisolated struct LandField: Sendable {
         return water[iy * width + ix] > 0
     }
 
+    /// The heights and water read through raw buffers, for hot loops: no reference counting
+    /// per sample, so many threads can scan the field at once.
+    func withSamples<R>(_ body: (Samples) -> R) -> R {
+        heights.withUnsafeBufferPointer { h in
+            water.withUnsafeBufferPointer { w in body(Samples(width: width, height: height, heights: h, water: w)) }
+        }
+    }
+
+    struct Samples {
+        let width: Int
+        let height: Int
+        let heights: UnsafeBufferPointer<Float>
+        let water: UnsafeBufferPointer<Int8>
+
+        /// As `LandField.heightFast`.
+        @inline(__always)
+        func heightFast(_ x: Double, _ y: Double) -> Float {
+            let ix = Int(x) >> 1, iy = Int(y) >> 1
+            guard x >= 0, y >= 0, ix < width, iy < height else { return 0 }
+            return heights[iy * width + ix]
+        }
+
+        /// As `LandField.isWater`.
+        @inline(__always)
+        func isWater(_ x: Double, _ y: Double) -> Bool {
+            let ix = Int(x) >> 1, iy = Int(y) >> 1
+            guard x >= 0, y >= 0, ix < width, iy < height else { return true }
+            return water[iy * width + ix] > 0
+        }
+    }
+
     /// Signed distance to the water edge in grid units at a sample.
     func waterDistance(_ p: SIMD2<Double>) -> Double {
         let ix = Int(p.x) >> 1, iy = Int(p.y) >> 1

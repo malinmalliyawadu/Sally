@@ -165,22 +165,27 @@ nonisolated struct PosterComposer: Sendable {
             }
         }
 
-        var scored: [(score: Double, group: Int, agl: Double, exag: Double)] = []
-        for (gi, g) in groups.enumerated() {
+        // Every group on its own core: each casts its own rays and judges its own heights.
+        let candidates = groups
+        var scored: [(score: Double, group: Int, agl: Double, exag: Double)] = Self.parallelMap(candidates.count) { gi in
+            let g = candidates[gi]
             let cols = cast(g, columns: 9, mpp: mpp, aspect: r.aspect)
+            var found: [(score: Double, group: Int, agl: Double, exag: Double)] = []
             for agl in g.fromSubject ? [25.0, 120, 400] : [35.0, 150, 450, 1000] {
                 for e in exags {
                     if let v = evaluate(g, columns: cols, eyeMetres: g.ground + agl, exag: e, baseExag: baseExag, hills: hills,
                                         request: r, mpp: mpp, local: local, detail: false) {
-                        scored.append((v.score, gi, agl, e))
+                        found.append((v.score, gi, agl, e))
                     }
                 }
             }
-        }
+            return found
+        }.flatMap { $0 }
         scored.sort { $0.score != $1.score ? $0.score > $1.score : ($0.group, $0.agl, $0.exag) < ($1.group, $1.agl, $1.exag) }
 
-        // Refine the best few with more columns and small nudges.
-        var best: (PosterView, Group, [Column])?
+        // Refine the best few with more columns and small nudges, each nudge on its own core,
+        // then keep the first best in the order they were listed.
+        var nudges: [(group: Group, agl: Double, exag: Double)] = []
         var tried = Set<Int>()
         for s in scored where !tried.contains(s.group) {
             tried.insert(s.group)
@@ -197,21 +202,58 @@ nonisolated struct PosterComposer: Sendable {
                         n.ground = clearanceGround(at: n.eye, mpp: mpp, steep: steep)
                         n.overWater = g.overWater && field.isWater(n.eye.x, n.eye.y)
                     }
-                    let cols = cast(n, columns: 25, mpp: mpp, aspect: r.aspect)
-                    for agl in [s.agl * 0.7, s.agl, s.agl * 1.4] {
-                        if let v = evaluate(n, columns: cols, eyeMetres: n.ground + agl, exag: s.exag, baseExag: baseExag, hills: hills,
-                                            request: r, mpp: mpp, local: local, detail: true),
-                           v.score > (best?.0.score ?? -.infinity) {
-                            best = (v, n, cols)
-                        }
-                    }
+                    nudges.append((n, s.agl, s.exag))
                 }
             }
         }
-        guard let (chosen, _, cols) = best else { return fallback(r, exag: baseExag, mpp: mpp) }
+        let nudged = nudges
+        let refined: [(view: PosterView, cols: [Column])?] = Self.parallelMap(nudged.count) { i in
+            let (n, agl0, exag) = nudged[i]
+            let cols = cast(n, columns: 25, mpp: mpp, aspect: r.aspect)
+            var top: PosterView?
+            for agl in [agl0 * 0.7, agl0, agl0 * 1.4] {
+                if let v = evaluate(n, columns: cols, eyeMetres: n.ground + agl, exag: exag, baseExag: baseExag, hills: hills,
+                                    request: r, mpp: mpp, local: local, detail: true),
+                   v.score > (top?.score ?? -.infinity) {
+                    top = v
+                }
+            }
+            return top.map { ($0, cols) }
+        }
+        var best: (PosterView, [Column])?
+        for case let (view, cols)? in refined where view.score > (best?.0.score ?? -.infinity) {
+            best = (view, cols)
+        }
+        guard let (chosen, cols) = best else { return fallback(r, exag: baseExag, mpp: mpp) }
         var view = chosen
         view.mistKm = mistSteps(view, columns: cols, request: r)
         return view
+    }
+
+    /// `body` for each of `0..<count`, spread across the cores, results in order.
+    private static func parallelMap<T: Sendable>(_ count: Int, _ body: @Sendable (Int) -> T) -> [T] {
+        let out = Slots<T>(count)
+        DispatchQueue.concurrentPerform(iterations: count) { i in out.put(body(i), at: i) }
+        return out.values
+    }
+
+    /// One slot per iteration of `parallelMap`: each is written by exactly one thread, and
+    /// read only after all of them have finished.
+    private final class Slots<T>: @unchecked Sendable {
+        private let slots: UnsafeMutableBufferPointer<T?>
+
+        init(_ count: Int) {
+            slots = .allocate(capacity: count)
+            slots.initialize(repeating: nil)
+        }
+
+        deinit {
+            slots.deinitialize()
+            slots.deallocate()
+        }
+
+        func put(_ value: T, at i: Int) { slots[i] = value }
+        var values: [T] { slots.map { $0! } }
     }
 
     /// A plain view south over the subject, for when nothing scores (open sea).
@@ -321,24 +363,26 @@ nonisolated struct PosterComposer: Sendable {
         let tanH = tan(g.hfov * .pi / 360)
         let base = LandGrid.direction(bearing: g.bearing)
         let right = SIMD2(-base.y, base.x)
-        var out: [Column] = []
-        out.reserveCapacity(columns)
-        for k in 0..<columns {
-            let s = (Double(k) + 0.5) / Double(columns) * 2 - 1
-            let dir = simd_normalize(base + right * (s * tanH))
-            var c = Column()
-            c.dist.reserveCapacity(200); c.height.reserveCapacity(200); c.water.reserveCapacity(200)
-            var dist = 50.0
-            while dist < 120_000 {
-                let p = g.eye + dir * (dist / mpp)
-                let w = field.isWater(p.x, p.y)
-                let h = (w ? 0 : Double(field.heightFast(p.x, p.y))) - dist * dist * Self.curvature
-                c.dist.append(dist); c.height.append(h); c.water.append(w)
-                dist += max(75, dist * 0.024)
+        return field.withSamples { field in
+            var out: [Column] = []
+            out.reserveCapacity(columns)
+            for k in 0..<columns {
+                let s = (Double(k) + 0.5) / Double(columns) * 2 - 1
+                let dir = simd_normalize(base + right * (s * tanH))
+                var c = Column()
+                c.dist.reserveCapacity(200); c.height.reserveCapacity(200); c.water.reserveCapacity(200)
+                var dist = 50.0
+                while dist < 120_000 {
+                    let p = g.eye + dir * (dist / mpp)
+                    let w = field.isWater(p.x, p.y)
+                    let h = (w ? 0 : Double(field.heightFast(p.x, p.y))) - dist * dist * Self.curvature
+                    c.dist.append(dist); c.height.append(h); c.water.append(w)
+                    dist += max(75, dist * 0.024)
+                }
+                out.append(c)
             }
-            out.append(c)
+            return out
         }
-        return out
     }
 
     // MARK: - Judging a frame
@@ -386,6 +430,8 @@ nonisolated struct PosterComposer: Sendable {
 
         var score = 0.0
         var notes: [String] = []
+        // Only the views that are refined keep their notes; the rest are only scored.
+        func note(_ text: @autoclosure () -> String) { if detail { notes.append(text()) } }
         let titleBottom = Double(LandLight.titleZoneBottom(horizon: CGFloat(r.horizon)))
         let ys = skyline.map(screenY)
 
@@ -398,7 +444,7 @@ nonisolated struct PosterComposer: Sendable {
         var wiggle = 0.0
         for i in 1..<n { wiggle += abs(ys[i] - ys[i - 1]) }
         score += min(wiggle / 0.3, 1) * 0.7
-        notes.append(String(format: "rise %.2f", rise))
+        note(String(format: "rise %.2f", rise))
 
         // Open sky for the title: the land stays under its text, except at the right edge.
         for k in 0..<n {
@@ -418,33 +464,36 @@ nonisolated struct PosterComposer: Sendable {
         var landBins = 0, waterBins = 0, nearBins = 0, layers = 0, footLayers = 0, footBins = 0, footWater = 0
         let footTop = r.horizon + (zoneBottom - r.horizon) * 0.5
         let lowTan = tan(bottomAngle * .pi / 180)
-        for k in 0..<n {
-            let c = cols[k]
-            var next = 0
-            while next < Self.binCount && Self.binTan[next] < lowTan { next += 1 }
-            var best = -10.0
-            var previous = 0.0
-            for i in 0..<c.dist.count {
-                let s = (c.height[i] - eyeZ) * exag / c.dist[i]
-                guard s > best else { continue }
-                best = s
-                while next < Self.binCount && Self.binTan[next] <= s {
-                    let angle = Self.binLow + (Double(next) + 0.5) * Self.binStep
-                    next += 1
-                    let y = screenY(angle)
-                    guard y < zoneBottom else { continue }
-                    let d = c.dist[i]
-                    let foot = y > footTop
-                    landBins += 1
-                    if c.water[i] { waterBins += 1; if foot { footWater += 1 } }
-                    if d < 1500 { nearBins += 1 }
-                    if foot { footBins += 1 }
-                    if d < 6000, c.height[i] > 1900 { snowNear += 1 }
-                    if previous > 0, d > previous * 1.45, d - previous > 400 {
-                        layers += 1
-                        if foot { footLayers += 1 }
+        // Read through a raw buffer: a shared array here is touched from every core at once.
+        Self.binTan.withUnsafeBufferPointer { binTan in
+            for k in 0..<n {
+                let c = cols[k]
+                var next = 0
+                while next < Self.binCount && binTan[next] < lowTan { next += 1 }
+                var best = -10.0
+                var previous = 0.0
+                for i in 0..<c.dist.count {
+                    let s = (c.height[i] - eyeZ) * exag / c.dist[i]
+                    guard s > best else { continue }
+                    best = s
+                    while next < Self.binCount && binTan[next] <= s {
+                        let angle = Self.binLow + (Double(next) + 0.5) * Self.binStep
+                        next += 1
+                        let y = screenY(angle)
+                        guard y < zoneBottom else { continue }
+                        let d = c.dist[i]
+                        let foot = y > footTop
+                        landBins += 1
+                        if c.water[i] { waterBins += 1; if foot { footWater += 1 } }
+                        if d < 1500 { nearBins += 1 }
+                        if foot { footBins += 1 }
+                        if d < 6000, c.height[i] > 1900 { snowNear += 1 }
+                        if previous > 0, d > previous * 1.45, d - previous > 400 {
+                            layers += 1
+                            if foot { footLayers += 1 }
+                        }
+                        previous = d
                     }
-                    previous = d
                 }
             }
         }
@@ -452,7 +501,7 @@ nonisolated struct PosterComposer: Sendable {
         let layerCount = Double(layers) / Double(n)
         score += min(layerCount / 3, 1.4) * 1.8
         if layerCount < 1 { score -= (1 - layerCount) * 3 }
-        notes.append(String(format: "layers %.1f", layerCount))
+        note(String(format: "layers %.1f", layerCount))
         let waterFraction = Double(waterBins) / Double(landBins)
         if local.waterNear > 0.02 {
             let w = waterFraction
@@ -468,7 +517,7 @@ nonisolated struct PosterComposer: Sendable {
         if g.overWater { score += 1.0 }
         let nearShare = Double(nearBins) / Double(landBins)
         if nearShare > 0.25 { score -= (nearShare - 0.25) * 10 }
-        notes.append(String(format: "wall %.2f near %.2f", nearSkyline, nearShare))
+        note(String(format: "wall %.2f near %.2f", nearSkyline, nearShare))
 
         // An empty foreground: no layers and no water across the bottom of the visible land.
         let footInterest = Double(footLayers) / Double(n) + Double(footWater) / Double(max(footBins, 1)) * 2
@@ -501,7 +550,7 @@ nonisolated struct PosterComposer: Sendable {
                 score += 4.8
                 let k = min(max(Int(p.x * Double(n)), 0), n - 1)
                 score += 1.0 * max(0, 1 - abs(ys[k] - p.y) / rh)
-                notes.append("sun")
+                note("sun")
             } else {
                 score += sin(offAxis * .pi / 180) * 0.4
             }
@@ -514,7 +563,7 @@ nonisolated struct PosterComposer: Sendable {
                p.x > 0.14, p.x + mr < 0.96, p.y < r.horizon - 0.02,
                p.y - mr * r.aspect > titleBottom + 0.01 || (p.x - mr > Self.titleFreeX && p.y - mr * r.aspect > 0.12) {
                 score += 4.8
-                notes.append("moon")
+                note("moon")
             }
         }
         // Keep the true outline as far as the drama allows; a whisper for nearer views.
