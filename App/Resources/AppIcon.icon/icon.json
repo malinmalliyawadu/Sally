@@ -1,0 +1,143 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.96863,0.78431,0.45098,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.06275,0.12549,0.29020,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Van",
+      "layers": [
+        {
+          "name": "van",
+          "glass": true,
+          "image-name-specializations": [
+            {
+              "value": "van.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "van-night.svg"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Hills",
+      "layers": [
+        {
+          "name": "hills",
+          "glass": true,
+          "image-name-specializations": [
+            {
+              "value": "hills.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "hills-night.svg"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.15
+      }
+    },
+    {
+      "name": "Mountain",
+      "layers": [
+        {
+          "name": "snow",
+          "glass": true,
+          "image-name-specializations": [
+            {
+              "value": "snow.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "snow-night.svg"
+            }
+          ]
+        },
+        {
+          "name": "mountain",
+          "glass": true,
+          "image-name-specializations": [
+            {
+              "value": "mountain.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "mountain-night.svg"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.15
+      }
+    },
+    {
+      "name": "Sun",
+      "layers": [
+        {
+          "name": "sun",
+          "glass": true,
+          "image-name-specializations": [
+            {
+              "value": "sun.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "moon.svg"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}

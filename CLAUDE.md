@@ -219,6 +219,12 @@ system's own chrome. Content is never glass.
   `SearchPlaceholderInk` so it reads on the glass.
 - Do not tint glass with `paper` or a pale ink: it goes yellow, worst at night. Use clear glass.
 - Rows and cards that open something stay flat and use `.pressable` (scale 0.97).
+- **The app icon is Liquid Glass too** (2026-12-16): an Icon Composer document,
+  `App/Resources/AppIcon.icon`, holding the poster as four glass layers (sun, mountain, hills,
+  the van) on a flat sky, with a night version for dark mode (navy sky, moon, the van's windows
+  lit). Edit its SVGs in `Assets/` or open it in Icon Composer; never go back to a flat PNG.
+  Keep translucency low on the land, or the sky bleeds through it as a gradient. Preview with
+  `ictool` (inside Icon Composer.app) `--export-image --rendition Default|Dark|TintedDark`.
 
 ### Ink (all flat; no gradients, no drop shadows on art)
 
