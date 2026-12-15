@@ -1,0 +1,113 @@
+name: Sally
+
+options:
+  bundleIdPrefix: nz.malin
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "27.2"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+packages:
+  SallyCore:
+    path: Packages/SallyCore
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: WDB2HN7DW7
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    ENABLE_MODULE_VERIFIER: NO
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    DEAD_CODE_STRIPPING: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+
+targets:
+  Sally:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: App
+        excludes:
+          - "Support/**"
+          - "Sally.entitlements"
+          - "Info.plist"
+    dependencies:
+      - package: SallyCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nz.malin.sally
+        PRODUCT_NAME: Sally
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        # One entitlements file for simulator and device. It carries
+        # com.apple.developer.carplay-fueling, which Apple granted for
+        # nz.malin.sally on 2026-12-15.
+        CODE_SIGN_ENTITLEMENTS: App/Sally.entitlements
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Sally
+        CFBundleName: Sally
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        CFBundleDevelopmentRegion: en-NZ
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        NSLocationWhenInUseUsageDescription: Sally uses your location to show the nearest showers, places to sleep, supermarkets and diesel, and how far away they are.
+        UIAppFonts:
+          - Overpass[wght].ttf
+        LSApplicationQueriesSchemes:
+          - comgooglemaps
+          - waze
+          - gaspy
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIRequiredDeviceCapabilities:
+          - arm64
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Phone
+            CPTemplateApplicationSceneSessionRoleApplication:
+              - UISceneConfigurationName: CarPlay
+                UISceneClassName: CPTemplateApplicationScene
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlaySceneDelegate
+
+  # Unit tests for app code that SallyCore cannot hold (it needs app types). Hosted by
+  # Sally. Run: xcodebuild test -scheme Sally -only-testing:SallyTests (see CLAUDE.md).
+  SallyTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: SallyTests
+    dependencies:
+      - target: Sally
+      - package: SallyCore
+        link: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nz.malin.sally.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
