@@ -34,7 +34,7 @@ struct IdeaPlan: View {
         let symbol: String
         let title: String
         let detail: String?
-        let photo: PlacePhoto?
+        let photo: PhotoSubject?
     }
 
     /// The steps the plan shows, in order: the thing itself, then the night after. When the
@@ -54,6 +54,11 @@ struct IdeaPlan: View {
         return steps
     }
 
+    private static func photo(for placeID: String) -> PhotoSubject? {
+        guard let place = AppModel.shared.place(id: placeID), let photo = PhotoCatalog.shared.photo(for: placeID) else { return nil }
+        return PhotoSubject(place: place, bundled: photo)
+    }
+
     private var rows: [Row] {
         Self.steps(for: idea).enumerated().map { index, step in
             if index == 0 {
@@ -63,7 +68,7 @@ struct IdeaPlan: View {
                     symbol: isCamp ? "moon.stars.fill" : symbol(step),
                     title: isCamp ? campTitle : idea.leadLine,
                     detail: isCamp ? campDetail(step) : idea.leadDetail,
-                    photo: step.placeID.flatMap(PhotoCatalog.shared.photo(for:))
+                    photo: step.placeID.flatMap(Self.photo(for:))
                 )
             }
             if step.role == .sleep {
@@ -132,8 +137,8 @@ private struct PlanRow: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
-                    if let photo = row.photo {
-                        Text("Photo: \(photo.credit)")
+                    if let photo = row.photo, let credit = PlacePictures.shared.credit(for: photo) {
+                        Text(credit)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
@@ -142,7 +147,7 @@ private struct PlanRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .multilineTextAlignment(.leading)
                 if let photo = row.photo {
-                    PhotoImage(photo: photo, maxPixels: 240)
+                    PhotoImage(subject: photo)
                         .frame(width: 58, height: 58)
                         .clipShape(.rect(cornerRadius: Radius.thumb, style: .continuous))
                         .accessibilityHidden(true)

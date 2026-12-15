@@ -50,6 +50,7 @@ struct PlaceCard: View {
         }
         .artTypeLimit()
         .accessibilityElement(children: .contain)
+        .prefetchesPhoto(of: spot.place)
     }
 
     // MARK: Art
@@ -57,7 +58,7 @@ struct PlaceCard: View {
     @ViewBuilder
     private var art: some View {
         if let place = spot.place, let photo = PhotoCatalog.shared.photo(for: place.id) {
-            PhotoImage(photo: photo, maxPixels: 420)
+            PhotoImage(subject: PhotoSubject(place: place, bundled: photo))
         } else {
             CardLand(spot: spot, light: light, size: CGSize(width: Self.artWidth, height: Self.height), stock: stock)
         }

@@ -13,6 +13,9 @@ nonisolated struct PlacePhoto: Decodable, Hashable, Sendable {
     let licenceURL: String?
     /// The photo's page on Wikimedia Commons.
     let page: String
+    /// The file's size in pixels.
+    let width: Int?
+    let height: Int?
 
     /// "Linus Molteno, CC BY-SA 4.0".
     var credit: String { "\(author), \(licence)" }
@@ -43,30 +46,59 @@ final class PhotoCatalog {
             .flatMap { try? JSONDecoder().decode(File.self, from: $0) }
         photos = file?.photos ?? []
         byPlace = Dictionary(photos.map { ($0.placeID, $0) }, uniquingKeysWith: { first, _ in first })
-        decoded.countLimit = 60
+        // About a full-screen header and two screens of list rows.
+        decoded.totalCostLimit = 160 * 1024 * 1024
     }
 
     func photo(for placeID: String) -> PlacePhoto? { byPlace[placeID] }
 
     /// A picture already decoded at this size, so a row scrolled back to never flashes.
-    func cached(_ photo: PlacePhoto, maxPixels: Int) -> UIImage? {
-        decoded.object(forKey: Self.key(photo, maxPixels))
+    func cached(_ picture: PlacePicture, maxPixels: Int) -> UIImage? {
+        decoded.object(forKey: Self.key(picture, maxPixels))
     }
 
-    func image(_ photo: PlacePhoto, maxPixels: Int) async -> UIImage? {
-        if let hit = cached(photo, maxPixels: maxPixels) { return hit }
-        guard let url = photo.url, let image = await Self.decode(url, maxPixels: maxPixels) else { return nil }
-        decoded.setObject(image, forKey: Self.key(photo, maxPixels))
+    func image(_ picture: PlacePicture, maxPixels: Int) async -> UIImage? {
+        if let hit = cached(picture, maxPixels: maxPixels) { return hit }
+        guard let image = await Self.decode(picture, maxPixels: maxPixels) else { return nil }
+        let bytes = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+        decoded.setObject(image, forKey: Self.key(picture, maxPixels), cost: bytes)
         return image
     }
 
-    private static func key(_ photo: PlacePhoto, _ maxPixels: Int) -> NSString {
-        "\(photo.file)-\(maxPixels)" as NSString
+    func image(_ photo: PlacePhoto, maxPixels: Int) async -> UIImage? {
+        await image(.bundled(photo), maxPixels: maxPixels)
+    }
+
+    /// The longest side to decode so a picture of `width` by `height` fills `size` points,
+    /// cropped like `scaledToFill`, at the screen's `scale`: never more than the file holds,
+    /// and rounded up to a step so a frame that changes by a point does not decode again.
+    static func pixelsToFill(width: Int?, height: Int?, size: CGSize, scale: CGFloat) -> Int {
+        guard size.width > 0, size.height > 0 else { return 0 }
+        let long = CGFloat(max(width ?? 0, height ?? 0))
+        let needed: CGFloat
+        if let width, let height, width > 0, height > 0 {
+            needed = max(size.width / CGFloat(width), size.height / CGFloat(height)) * long * scale
+        } else {
+            needed = max(size.width, size.height) * scale * 1.5
+        }
+        let stepped = (needed / 120).rounded(.up) * 120
+        return Int(long > 0 ? min(stepped, long) : stepped)
+    }
+
+    private static func key(_ picture: PlacePicture, _ maxPixels: Int) -> NSString {
+        switch picture {
+        case .bundled(let photo): "\(photo.file)-\(maxPixels)" as NSString
+        case .google(let photo): "google:\(photo.ref.name)-\(maxPixels)" as NSString
+        }
     }
 
     @concurrent
-    private nonisolated static func decode(_ url: URL, maxPixels: Int) async -> UIImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    private nonisolated static func decode(_ picture: PlacePicture, maxPixels: Int) async -> UIImage? {
+        let source: CGImageSource? = switch picture {
+        case .bundled(let photo): photo.url.flatMap { CGImageSourceCreateWithURL($0 as CFURL, nil) }
+        case .google(let photo): CGImageSourceCreateWithData(photo.data as CFData, nil)
+        }
+        guard let source else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixels,

@@ -4,16 +4,17 @@ import UIKit
 
 /// What stands at the top of a detail screen.
 enum DetailArt: Hashable {
-    /// The place's own bundled photo, credited under it.
-    case photo(PlacePhoto)
+    /// A photo of the place, Google's or its bundled one, credited under it.
+    case photo(PhotoSubject)
     /// The place's own poster: the land as seen from that spot, in the light right now.
     case poster(id: String, coordinate: Coordinate)
     /// Nowhere to draw from, such as a pin that is not placed yet: flat ink.
     case blank
 
-    /// The photo for a dataset place when there is one, otherwise its poster.
+    /// A photo of a dataset place when there is one, otherwise its poster. Read once when the
+    /// screen opens, so a photo Google finds later never swaps the art under him.
     static func forPlace(_ place: Place) -> DetailArt {
-        if let photo = PhotoCatalog.shared.photo(for: place.id) { return .photo(photo) }
+        if let subject = PhotoSubject.forPlace(place) { return .photo(subject) }
         return .poster(id: place.id, coordinate: place.coordinate)
     }
 }
@@ -48,6 +49,8 @@ struct DetailScaffold<Content: View, Bottom: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pastArt = false
     @State private var photoIsDarkAtTop: Bool?
+    /// The photo on screen in the header's gallery, from 0 for the lead.
+    @State private var photoPage = 0
     @State private var scrolledToTarget = false
 
     /// How far a photo's title panel reaches up over the photo.
@@ -65,7 +68,7 @@ struct DetailScaffold<Content: View, Bottom: View>: View {
         .toolbarColorScheme(pastArt ? nil : artScheme, for: .navigationBar)
         .statusBarInk(on: pastArt ? nil : artScheme)
         .safeAreaBar(edge: .bottom, spacing: 0, content: bottom)
-        .task(id: art) { await measurePhoto() }
+        .task(id: PhotoOnScreen(art: art, page: photoPage)) { await measurePhoto() }
     }
 
     private func page(screenHeight: CGFloat, artHeight: CGFloat, topInset: CGFloat, width: CGFloat) -> some View {
@@ -107,8 +110,8 @@ struct DetailScaffold<Content: View, Bottom: View>: View {
         switch art {
         case .photo(let photo):
             VStack(alignment: .leading, spacing: 0) {
-                artLayer(height: artHeight) {
-                    PhotoImage(photo: photo)
+                artLayer(height: artHeight, hidden: false) {
+                    PhotoGallery(subject: photo, page: $photoPage, coveredBottom: Self.overlap)
                 }
                 titlePanel(width: width)
                     .padding(.horizontal, Space.screen)
@@ -118,7 +121,13 @@ struct DetailScaffold<Content: View, Bottom: View>: View {
                         // moving at half speed never shows beside it.
                         Color.ground.padding(.top, Self.overlap)
                     }
-                PhotoCredit(photo: photo)
+                Group {
+                    if let item = photoItem(photo) {
+                        PhotoCredit(item: item)
+                    } else {
+                        PhotoCredit(subject: photo)
+                    }
+                }
                     .padding(.horizontal, Space.screen + Space.xxs)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.ground)
@@ -145,7 +154,7 @@ struct DetailScaffold<Content: View, Bottom: View>: View {
 
     /// The art at its resting height, stretched when pulled down and moving away at half
     /// speed when scrolled.
-    private func artLayer<Art: View>(height: CGFloat, @ViewBuilder art: () -> Art) -> some View {
+    private func artLayer<Art: View>(height: CGFloat, hidden: Bool = true, @ViewBuilder art: () -> Art) -> some View {
         let parallax = !reduceMotion
         return art()
             .frame(maxWidth: .infinity)
@@ -159,7 +168,7 @@ struct DetailScaffold<Content: View, Bottom: View>: View {
                     .scaleEffect((height + pull) / height, anchor: .top)
                     .offset(y: shift)
             }
-            .accessibilityHidden(true)
+            .accessibilityHidden(hidden)
     }
 
     /// The name lettered on a poster's sky.
@@ -214,8 +223,24 @@ struct DetailScaffold<Content: View, Bottom: View>: View {
         }
     }
 
+    /// The gallery's photo on screen once its lead is decided; nil before.
+    private func photoItem(_ subject: PhotoSubject) -> PhotoItem? {
+        let pictures = PlacePictures.shared
+        guard let lead = pictures.lead[subject.place.id] else { return nil }
+        let others = pictures.others(for: subject)
+        return photoPage == 0 || photoPage > others.count ? lead : others[photoPage - 1]
+    }
+
+    private struct PhotoOnScreen: Hashable {
+        let art: DetailArt
+        let page: Int
+    }
+
     private func measurePhoto() async {
-        guard case .photo(let photo) = art, let image = await PhotoCatalog.shared.image(photo, maxPixels: 1440) else { return }
+        guard case .photo(let subject) = art else { return }
+        let lead = await PlacePictures.shared.lead(for: subject)
+        guard let item = photoItem(subject) ?? lead, let picture = await PlacePictures.shared.picture(for: item),
+              let image = await PhotoCatalog.shared.image(picture, maxPixels: 240) else { return }
         photoIsDarkAtTop = PhotoTone.isDarkAtTop(image)
     }
 }

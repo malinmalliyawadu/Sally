@@ -54,7 +54,7 @@ private struct PhotoCreditRow: View {
             if let url = URL(string: photo.page) { openURL(url) }
         } label: {
             HStack(spacing: Space.sm) {
-                PhotoImage(photo: photo, maxPixels: 168)
+                PhotoImage(photo: photo)
                     .frame(width: 56, height: 56)
                     .clipShape(.rect(cornerRadius: Radius.thumb, style: .continuous))
                     .accessibilityHidden(true)

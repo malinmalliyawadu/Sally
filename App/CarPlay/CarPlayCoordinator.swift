@@ -67,7 +67,13 @@ final class CarPlayCoordinator {
     private var sights: (key: CarPlaySights.Key, kinds: [CarPlayInput.Sights])?
     private var sightsPending: CarPlaySights.Key?
     /// Place ids with a bundled photo, read once.
-    private lazy var photoIDs = Set(PhotoCatalog.shared.photos.map(\.placeID))
+    private lazy var bundledPhotoIDs = Set(PhotoCatalog.shared.photos.map(\.placeID))
+
+    /// Place ids with a photo: bundled, or Google's once it has said it has one. Observed, so a
+    /// row becomes a photo when Google answers.
+    private var photoIDs: Set<String> {
+        bundledPhotoIDs.union(PlacePictures.shared.google.compactMap { $0.value.isEmpty ? nil : $0.key })
+    }
 
     private var refreshScheduled = false
     private var tickTask: Task<Void, Never>?
@@ -226,6 +232,10 @@ final class CarPlayCoordinator {
         input.sun = Sun.times(on: now, at: origin)
         input.ideas = ideas(origin: origin, now: now)
         input.sights = sights(origin: origin)
+        // Ask Google, for free, which of the sights in the car's lists it has photos of.
+        for place in (input.sights ?? []).flatMap({ $0.hits.prefix(CarPlayLimits.drivingCap).map(\.place) }) + input.ideas.places.values {
+            PlacePictures.shared.prefetch(place)
+        }
 
         let radius = SavedScope.nearbyRadius
         input.saved.radius = radius

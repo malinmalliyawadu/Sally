@@ -1,3 +1,4 @@
+import SallyCore
 import SwiftUI
 import UIKit
 
@@ -5,7 +6,9 @@ import UIKit
 /// tiles draw it:
 /// - `.spot`: an ink spot with a paper pictogram (`ServiceTile`, ink tone);
 /// - `.lamp`: a sunlight spot with an ink pictogram (`ServiceTile`, lamp tone);
-/// - `.photo`: the place's bundled photo in a rounded square (`PlaceTile`).
+/// - `.photo`: the place's lead photo in a rounded square (`PlaceTile`): the one the phone shows
+///   this session (`PlacePictures`), Google's when it has one, else the bundled Commons photo.
+///   Small and uncredited, as Google allows for a thumbnail whose credited photo is on the phone.
 ///
 /// Images are drawn at exactly `CPListItem.maximumImageSize`, at the car display's own scale
 /// (`CPInterfaceController.carTraitCollection.displayScale`, never the phone's), as the
@@ -27,14 +30,21 @@ final class CarPlayArtworkRenderer {
     var photoDidLoad: (() -> Void)?
 
     private let photos: PhotoCatalog
+    private let pictures: PlacePictures
+    private let places: (String) -> Place?
     private var cache: [CarPlayArtwork: UIImage] = [:]
     /// Photos asked for once each: decoding or decoded, or failed and left as their spot.
     private var requested: Set<String> = []
 
-    init(size: CGSize, scale: CGFloat, photos: PhotoCatalog = .shared) {
+    init(
+        size: CGSize, scale: CGFloat, photos: PhotoCatalog = .shared, pictures: PlacePictures = .shared,
+        places: @escaping (String) -> Place? = { AppModel.shared.place(id: $0) }
+    ) {
         self.size = size
         self.scale = max(1, scale)
         self.photos = photos
+        self.pictures = pictures
+        self.places = places
     }
 
     func image(for artwork: CarPlayArtwork) -> UIImage? {
@@ -107,12 +117,21 @@ final class CarPlayArtworkRenderer {
     }
 
     private func loadPhoto(_ placeID: String, as artwork: CarPlayArtwork) {
-        guard !requested.contains(placeID), let photo = photos.photo(for: placeID) else { return }
+        guard !requested.contains(placeID) else { return }
+        let bundled = photos.photo(for: placeID)
+        let place = places(placeID)
+        guard bundled != nil || place != nil else { return }
         requested.insert(placeID)
         let pixels = Int((square.width * scale).rounded(.up))
-        Task { [weak self, photos] in
-            let picture = await photos.image(photo, maxPixels: max(pixels * 2, 1))
-            guard let self, let picture, let tile = self.photoTile(picture) else { return }
+        Task { [weak self, photos, pictures] in
+            let item = if let place {
+                await pictures.lead(for: PhotoSubject(place: place, bundled: bundled))
+            } else {
+                bundled.map(PhotoItem.bundled)
+            }
+            guard let item, let source = await pictures.picture(for: item),
+                  let picture = await photos.image(source, maxPixels: max(pixels * 2, 1)),
+                  let self, let tile = self.photoTile(picture) else { return }
             self.cache[artwork] = tile
             self.photoDidLoad?()
         }

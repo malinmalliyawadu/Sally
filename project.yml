@@ -37,6 +37,9 @@ targets:
           - "Info.plist"
     dependencies:
       - package: SallyCore
+    configFiles:
+      Debug: Config/Sally.xcconfig
+      Release: Config/Sally.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: nz.malin.sally
@@ -69,6 +72,7 @@ targets:
         CFBundleDevelopmentRegion: en-NZ
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
+        GooglePlacesAPIKey: $(GOOGLE_PLACES_API_KEY)
         NSLocationWhenInUseUsageDescription: Sally uses your location to show the nearest showers, places to sleep, supermarkets and diesel, and how far away they are.
         NSLocationAlwaysAndWhenInUseUsageDescription: With Always, Sally notes where you stopped overnight by herself, so your trip log fills in without you opening the app. She only hears from the phone when you arrive somewhere or leave, never follows your drive, and nothing leaves your phone.
         UIAppFonts:
