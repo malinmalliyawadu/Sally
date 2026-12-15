@@ -96,9 +96,10 @@ struct RoundButton: View {
     }
 }
 
-/// The four needs and how far each one is, under the art on Today, on one capsule of clear
-/// interactive glass that sits over the art like the tab bar below it: its glyphs and figures
-/// take whichever ink reads over what is behind. One tap to each list.
+/// The four needs and how far each one is, under the art on Today: four tiles of clear
+/// interactive glass, each its own button, so each swells under the finger on its own. Their
+/// glyphs and figures take whichever ink reads over what is behind. Rounded tiles rather than
+/// one capsule, so they never read as a second tab bar. One tap to each list.
 ///
 /// ```swift
 /// NeedsStrip(meters: { model.best(for: $0)?.distanceMeters }) { open($0) }
@@ -107,27 +108,27 @@ struct NeedsStrip: View {
     let meters: (Essential) -> Double?
     let action: (Essential) -> Void
 
+    private static let tile = RoundedRectangle(cornerRadius: 20, style: .continuous)
+
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Essential.allCases, id: \.self) { need in
-                Button { action(need) } label: { item(need) }
-                    .buttonStyle(.glassPress)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(label(need))
-                    .accessibilityHint("Shows the list")
-                    .accessibilityAddTraits(.isButton)
+        GlassEffectContainer(spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
+                ForEach(Essential.allCases, id: \.self) { need in
+                    Button { action(need) } label: { item(need) }
+                        .buttonStyle(.glassPress)
+                        .accessibilityLabel(label(need))
+                        .accessibilityHint("Shows the list")
+                }
             }
         }
-        .padding(.horizontal, Space.sm)
-        .glassFace(in: .capsule)
         .artTypeLimit()
     }
 
     private func item(_ need: Essential) -> some View {
-        VStack(spacing: 5) {
+        VStack(spacing: Space.xxs) {
             Image(systemName: need.symbolName)
-                .font(.system(size: 21, weight: .bold))
-                .frame(height: 26)
+                .font(.system(size: 19, weight: .bold))
+                .frame(height: 24)
             Group {
                 if let parts = meters(need).map(Format.distanceParts) {
                     Text("\(parts.value) \(parts.unit)")
@@ -141,8 +142,10 @@ struct NeedsStrip: View {
             .minimumScaleFactor(0.8)
         }
         .foregroundStyle(.primary)
-        .frame(maxWidth: .infinity, minHeight: 74)
-        .contentShape(.rect)
+        .padding(.horizontal, Space.xxs)
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .glassFace(in: Self.tile)
+        .contentShape(Self.tile)
     }
 
     private func label(_ need: Essential) -> String {
