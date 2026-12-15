@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Motion tokens. Motion answers an action or shows a change; the only unprompted motion in
-/// the app is the first poster of the day coming up with the light.
+/// the app is the first poster of the day coming up with the light. (Posters also follow the
+/// phone turning in the hand: see `PosterTilt`.)
 ///
 /// - Springs for anything a finger starts, 150 to 300 ms, critically damped by default.
 /// - Exits are faster than entrances.

@@ -10,6 +10,10 @@ import simd
 nonisolated struct LandArt: @unchecked Sendable {
     let sky: CGImage
     let land: CGImage
+    /// How near each pixel of the land is, the same size as `land`: grey 255 for the nearest
+    /// land in frame, falling toward 0 with distance and 0 for the sky (see `LandDepth`). Lets
+    /// the tilt parallax move every pixel by its own distance. Nil when it could not be drawn.
+    var depth: CGImage? = nil
     /// The disc's centre as fractions of the width and height from the top left, and its radius
     /// as a fraction of the width. Nil when it is out of frame or below the horizon.
     let disc: Disc?
@@ -134,6 +138,11 @@ nonisolated struct LandPainter: Sendable {
     }
 
     func paint(view: PosterView, light: LandLight, width: Int, height: Int, options: Options) -> LandArt? {
+        var stats = PosterStats("")
+        return paint(view: view, light: light, width: width, height: height, options: options, stats: &stats)
+    }
+
+    func paint(view: PosterView, light: LandLight, width: Int, height: Int, options: Options, stats: inout PosterStats) -> LandArt? {
         let inks = light.inks(seed: options.variant, region: options.region)
         let cam = view.camera()
         let aspect = Double(width) / Double(height)
@@ -186,9 +195,13 @@ nonisolated struct LandPainter: Sendable {
             u.clouds = (c[0], c[1], c[2], c[3])
         }
 
-        guard let sky = render(u, layer: 1, width: width, height: height, supersample: 1, tanV: tan(view.verticalFOV * .pi / 360), zScale: cam.zScale),
-              let land = render(u, layer: 2, width: width, height: height, supersample: Self.supersample, tanV: tan(view.verticalFOV * .pi / 360), zScale: cam.zScale)
+        let tanV = tan(view.verticalFOV * .pi / 360)
+        guard let sky = render(u, layer: 1, width: width, height: height, supersample: 1, tanV: tanV, zScale: cam.zScale) else { return nil }
+        stats.lap("sky")
+        guard let land = render(u, layer: 2, width: width, height: height, supersample: Self.supersample, tanV: tanV, zScale: cam.zScale)
         else { return nil }
+        stats.lap("land")
+        let depth = renderDepth(u, width: width, height: height, tanV: tanV, zScale: cam.zScale, stats: &stats)
 
         var disc: LandArt.Disc?
         if let d = light.disc, let p = discPoint {
@@ -213,11 +226,68 @@ nonisolated struct LandPainter: Sendable {
             }
         }
         let foreground = Self.dominantBottomInk(land.pixels, width: width, height: height) ?? inks.foreground
+        stats.lap("disc")
         let scenery = options.subject.map {
             LandScenery.choose(subject: $0, field: engine.field, view: view, light: light, inks: inks, seed: options.variant &* 1000 &+ Int(options.seed * 1000))
         }
-        return LandArt(sky: sky.image, land: land.image, disc: disc, foregroundInk: foreground, view: view,
+        stats.lap("scenery")
+        return LandArt(sky: sky.image, land: land.image, depth: depth, disc: disc, foregroundInk: foreground, view: view,
                        size: CGSize(width: width, height: height), scenery: scenery, horizon: CGFloat(options.horizon))
+    }
+
+    /// The depth layer: the shader's inverse distance per pixel, made into nearness (see
+    /// `LandDepth.nearness`). One sample per pixel: the parallax moves whole pixels.
+    private func renderDepth(_ uniforms: PosterUniforms, width: Int, height: Int, tanV: Double, zScale: Double,
+                             stats: inout PosterStats) -> CGImage? {
+        var u = uniforms
+        u.frame = SIMD4(Float(width), Float(height), Float(tanV), Float(zScale))
+        u.misc.x = 3
+        let device = engine.device
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r32Float, width: width, height: height, mipmapped: false)
+        d.usage = [.renderTarget, .shaderRead]
+        d.storageMode = .shared
+        let nd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: width, height: height, mipmapped: false)
+        nd.usage = [.shaderWrite]
+        nd.storageMode = .shared
+        guard let target = device.makeTexture(descriptor: d), let near = device.makeTexture(descriptor: nd) else { return nil }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        pass.colorAttachments[0].storeAction = .store
+        guard let pipeline = engine.depthPipeline, let nearness = engine.nearnessPipeline,
+              let cb = engine.queue.makeCommandBuffer(), let enc = cb.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        enc.setRenderPipelineState(pipeline)
+        enc.setFragmentBytes(&u, length: MemoryLayout<PosterUniforms>.stride, index: 0)
+        enc.setFragmentTexture(engine.heights, index: 0)
+        enc.setFragmentTexture(engine.water, index: 1)
+        enc.setFragmentTexture(engine.heightMax, index: 2)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        enc.endEncoding()
+        cb.commit()
+        cb.waitUntilCompleted()
+        guard cb.status == .completed else {
+            LandEngine.log.error("poster depth failed: \(String(describing: cb.error), privacy: .public)")
+            return nil
+        }
+        var inverse = [Float](repeating: 0, count: width * height)
+        target.getBytes(&inverse, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        guard var reference = LandDepth.reference(inverseDistance: inverse, width: width, height: height),
+              let cb2 = engine.queue.makeCommandBuffer(), let compute = cb2.makeComputeCommandEncoder() else { return nil }
+        compute.setComputePipelineState(nearness)
+        compute.setTexture(target, index: 0)
+        compute.setTexture(near, index: 1)
+        compute.setBytes(&reference, length: MemoryLayout<Float>.stride, index: 0)
+        compute.dispatchThreadgroups(MTLSize(width: (width + 15) / 16, height: (height + 15) / 16, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
+        compute.endEncoding()
+        cb2.commit()
+        cb2.waitUntilCompleted()
+        guard cb2.status == .completed else { return nil }
+        var bytes = [UInt8](repeating: 0, count: width * height)
+        near.getBytes(&bytes, bytesPerRow: width, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        stats.lap("depth")
+        return LandDepth.image(nearness: bytes, width: width, height: height)
     }
 
     private struct Rendered { let image: CGImage; let pixels: [UInt8] }

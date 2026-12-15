@@ -28,6 +28,8 @@ struct TodayView: View {
     /// True while the first poster's art is printed ahead of the light coming up.
     @State private var warming = false
     @State private var lastLayout: TodayLayout?
+    /// Painting the other pages, and the light to come, behind what is on screen.
+    @State private var paintingAhead: Task<Void, Never>?
     /// Where Directions and the needs start, from the top of the screen: each page's plan
     /// sits just above it.
     @State private var controlsTop: CGFloat = 0
@@ -68,6 +70,7 @@ struct TodayView: View {
             if phase == .active { now = AppClock.now; refresh() }
         }
         .onChange(of: planner.ideas) { _, ideas in ideasChanged(ideas) }
+        .onChange(of: lastLayout) { paintAhead(planner.ideas) }
         .onChange(of: model.tabRequest) {
             settingsShown = false
             townsShown = false
@@ -283,6 +286,7 @@ struct TodayView: View {
             try? await Task.sleep(for: .seconds(60))
             now = AppClock.now
             refresh()
+            paintAhead(planner.ideas)
         }
     }
 
@@ -306,6 +310,47 @@ struct TodayView: View {
             Task { await eta.refresh(hits, from: origin) }
         }
         startLightUpIfDue(ideas)
+        paintAhead(ideas)
+    }
+
+    // MARK: Painting ahead
+
+    /// How far ahead the light is painted: a poster changes its light every half hour or so, and
+    /// the new one is waiting.
+    private static let lightAhead: [TimeInterval] = [20, 40, 60].map { $0 * 60 }
+
+    /// Paints every page in the light now, nearest the page on screen first, then each page in
+    /// the light of the next hour (to disk only), all behind anything on screen. Swiping to a
+    /// page or the light moving on then shows a finished poster instead of waiting for one.
+    private func paintAhead(_ ideas: [DayIdea]) {
+        guard let layout = lastLayout, !ideas.isEmpty else { return }
+        paintingAhead?.cancel()
+        let current = currentIndex(in: ideas)
+        let scale = displayScale
+        let date = now
+        let pages = ideas.indices.sorted { abs($0 - current) < abs($1 - current) }.map { index in
+            let idea = ideas[index]
+            let floor = layout.floor(rows: IdeaPlan.steps(for: idea).count)
+            return (subject: PosterSubject(id: idea.hero.id, name: idea.posterTitle, coordinate: idea.hero.coordinate),
+                    floor: floor, hill: floor < 1 || index == 0)
+        }
+        paintingAhead = Task {
+            for page in pages {
+                guard !Task.isCancelled else { return }
+                await LandSnapshot.prepare(subject: page.subject, light: TodayLight.at(page.subject.coordinate, date: date),
+                                           size: layout.size, scale: scale, horizon: layout.horizon,
+                                           overscan: LandPoster.overscan, floor: page.floor, hill: page.hill, keep: true)
+            }
+            for ahead in Self.lightAhead {
+                for page in pages {
+                    guard !Task.isCancelled else { return }
+                    let light = TodayLight.at(page.subject.coordinate, date: date.addingTimeInterval(ahead))
+                    await LandSnapshot.prepare(subject: page.subject, light: light, size: layout.size, scale: scale,
+                                               horizon: layout.horizon, overscan: LandPoster.overscan,
+                                               floor: page.floor, hill: page.hill, keep: false)
+                }
+            }
+        }
     }
 
     // MARK: The light comes up
