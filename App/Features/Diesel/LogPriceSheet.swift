@@ -1,8 +1,8 @@
 import SallyCore
 import SwiftUI
 
-/// Log the diesel price Malin can see on a station's board: one big figure and a thumb-sized
-/// keypad, then Save. Saved with the time, so the station shows "189.9c, logged 2 days ago".
+/// Log the diesel price Malin can see on a station's board: one big figure typed on the system
+/// decimal pad, then Save. Saved with the time, so the station shows "189.9c, logged 2 days ago".
 ///
 /// The last price he logged (here, or anywhere) shows faintly as a guide until he types.
 /// Unusual figures are questioned in words, not blocked; impossible ones cannot be saved.
@@ -15,6 +15,7 @@ struct LogPriceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var entry = ""
     @State private var confirmDiscard = false
+    @FocusState private var typing: Bool
 
     var body: some View {
         let hint = (store.latestDieselPrice(at: place.id) ?? store.latestDieselPriceAnywhere()).map { DieselFormat.cents($0.centsPerLitre) }
@@ -46,9 +47,6 @@ struct LogPriceSheet: View {
 
                 Spacer(minLength: Space.sm)
 
-                NumberKeypad(text: $entry, integerDigits: 3, fractionDigits: 1)
-                    .padding(.horizontal, Space.screen)
-
                 InkButton("Save price", isEnabled: value != nil, action: save)
                 .padding(.horizontal, Space.screen)
                 .padding(.top, Space.sm)
@@ -69,6 +67,7 @@ struct LogPriceSheet: View {
                 Button("Keep editing", role: .cancel) {}
             }
         }
+        .onAppear { typing = true }
         .interactiveDismissDisabled(!entry.isEmpty)
         .presentationDetents([.large])
         .presentationBackground(Color.ground)
@@ -76,19 +75,41 @@ struct LogPriceSheet: View {
 
     private func figure(hint: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-            Text(entry.isEmpty ? (hint ?? "0.0") : entry)
-                .lettering(.display)
-                .foregroundStyle(entry.isEmpty ? Color.ruleStrong : Color.textPrimary)
-                .contentTransition(.numericText())
-                .animation(Motion.numeral, value: entry)
+            TextField(text: $entry, prompt: Text(hint ?? "0.0").foregroundStyle(Color.ruleStrong)) {
+                Text("Cents a litre")
+            }
+            .keyboardType(.decimalPad)
+            .focused($typing)
+            .lettering(.display)
+            .foregroundStyle(Color.textPrimary)
+            .tint(Color.textPrimary)
+            .multilineTextAlignment(.center)
+            .fixedSize()
+            .onChange(of: entry) { old, new in
+                let cleaned = Self.priceText(new)
+                if cleaned == nil { entry = old } else if cleaned != new { entry = cleaned ?? old }
+            }
             Text("c")
                 .lettering(.heading)
                 .foregroundStyle(Color.textSecondary)
+                .accessibilityHidden(true)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(entry.isEmpty ? "No price typed" : "\(entry) cents a litre")
+        .contentShape(.rect)
+        .onTapGesture { typing = true }
+    }
+
+    /// What the field should hold after an edit, or nil to refuse it: digits and one decimal
+    /// point, at most three digits before it and one after, so the figure is always a number
+    /// a board could show. A leading point becomes "0.", and a leading zero gives way.
+    static func priceText(_ text: String) -> String? {
+        var text = text.replacingOccurrences(of: ",", with: ".")
+        guard text.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }) else { return nil }
+        if text.hasPrefix(".") { text = "0" + text }
+        while text.count > 1, text.hasPrefix("0"), !text.hasPrefix("0.") { text.removeFirst() }
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count <= 2, parts[0].count <= 3, parts.count < 2 || parts[1].count <= 1 else { return nil }
+        return text
     }
 
     @ViewBuilder

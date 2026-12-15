@@ -27,7 +27,7 @@ enum Radius {
     static let panel: CGFloat = 22
     /// Cards on quiet surfaces.
     static let card: CGFloat = 16
-    /// Buttons with a face: detail actions, keypad keys.
+    /// Buttons with a face: detail actions.
     static let tile: CGFloat = 14
     /// Small photos inside a panel or row.
     static let thumb: CGFloat = 12

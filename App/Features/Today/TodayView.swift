@@ -134,7 +134,7 @@ struct TodayView: View {
                 .transition(.opacity)
             HStack(spacing: Space.sm) {
                 GoButton(placeName: idea.hero.name) { go(idea) }
-                RoundButton("Settings", systemImage: "gearshape.fill", stock: stock) { settingsShown = true }
+                RoundButton("Settings", systemImage: "gearshape.fill") { settingsShown = true }
             }
             if let town = planningTown {
                 PlanningLine(town: town, stock: stock, change: { townsShown = true }, stop: { model.useLiveLocation() })

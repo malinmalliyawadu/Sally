@@ -116,8 +116,8 @@ struct SectionHeader: View {
     }
 }
 
-/// A selectable chip: icon plus words in a rule capsule, with an optional quiet count;
-/// selected chips invert to ink. For filters ("Free", "Open now", "Want to go  1,102").
+/// A selectable chip: icon plus words in a clear glass capsule, with an optional quiet count;
+/// selected chips take ink glass. For filters ("Free", "Open now", "Want to go  1,102").
 ///
 /// ```swift
 /// Chip("Open now", systemImage: "clock", isSelected: openOnly) { openOnly.toggle() }
@@ -159,13 +159,12 @@ struct Chip: View {
             .foregroundStyle(isSelected ? Color.ground : Color.textPrimary)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
-            .background(isSelected ? Color.textPrimary : Color.panel, in: .capsule)
-            .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Color.rule, lineWidth: 1))
+            .glassFace(isSelected ? .textPrimary : nil, in: .capsule)
             .frame(minHeight: HitTarget.minimum)
             .contentShape(.rect)
             .animation(Motion.change, value: isSelected)
         }
-        .buttonStyle(PressableStyle(haptic: false))
+        .buttonStyle(GlassPressStyle(haptic: false))
         .accessibilityLabel(count.map { "\(title), \($0)" } ?? title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

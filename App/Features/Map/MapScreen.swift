@@ -576,13 +576,13 @@ private struct LookHereButton: View {
         Button(action: action) {
             Label("Look here", systemImage: "scope")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(Color.keyInk)
+                .foregroundStyle(.primary)
                 .padding(.horizontal, Space.md)
                 .frame(minHeight: HitTarget.minimum)
-                .background(Color.paper, in: .capsule)
+                .glassFace(in: .capsule)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.glassPress)
         .accessibilityHint("Shows the best places around the middle of the map")
         .opacity(away ? 1 : 0)
         .scaleEffect(away || reduceMotion ? 1 : 0.9)

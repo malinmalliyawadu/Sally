@@ -151,8 +151,8 @@ struct FlatPoster: View {
     }
 }
 
-/// A capsule on a plan panel: sunlight on ink (or ink on paper) for the way forward, the
-/// raised panel ink for the other.
+/// A glass capsule on a plan panel: sunlight glass on ink (or ink glass on paper) for the way
+/// forward; the raised panel ink on ink, or clear glass on paper, for the other.
 struct PanelButton: View {
     let title: String
     let stock: Panel<EmptyView>.Stock
@@ -170,18 +170,18 @@ struct PanelButton: View {
                 .foregroundStyle(foreground)
                 .padding(.horizontal, Space.md)
                 .frame(maxWidth: .infinity, minHeight: isCompact ? HitTarget.minimum : 50)
-                .background(background, in: .capsule)
+                .glassFace(background, in: .capsule)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.glassPress)
     }
 
-    private var background: Color {
+    private var background: Color? {
         switch (stock, isPrimary) {
         case (.ink, true): .sunlight
         case (.ink, false): .keyInkRaised
         case (.paper, true): .keyInk
-        case (.paper, false): .paperRule
+        case (.paper, false): nil
         }
     }
 

@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// One of a row of quiet actions under a detail header: pictogram over a short word, on the
-/// raised surface ("Save", "Call", "Website", "Share"). Never flame: the only flame
+/// One of a row of quiet actions under a detail header: pictogram over a short word, on clear
+/// glass ("Save", "Call", "Website", "Share"). Never flame: the only flame
 /// control on a screen is `GoButton`. Pass `isOn` for a toggle such as Save; the
-/// pictogram swaps with a symbol transition and the tile inverts to ink.
+/// pictogram swaps with a symbol transition and the glass takes the ink.
 ///
 /// ```swift
 /// HStack { ActionTile("Call", systemImage: "phone.fill") { ... } }
@@ -26,7 +26,7 @@ struct ActionTile: View {
         Button(action: action) {
             ActionTileFace(title: title, systemImage: systemImage, isOn: isOn)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.glassPress)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -37,7 +37,7 @@ struct ActionTile: View {
 ///
 /// ```swift
 /// ShareLink(item: url) { ActionTileFace(title: "Share", systemImage: "square.and.arrow.up") }
-///     .buttonStyle(.pressable)
+///     .buttonStyle(.glassPress)
 /// ```
 struct ActionTileFace: View {
     let title: String
@@ -63,14 +63,13 @@ struct ActionTileFace: View {
         .padding(.horizontal, Space.xxs)
         .padding(.vertical, Space.sm)
         .frame(maxWidth: .infinity, minHeight: 68)
-        .background(isOn ? Color.textPrimary : Color.panel, in: shape)
-        .overlay(shape.strokeBorder(isOn ? Color.clear : Color.rule, lineWidth: 1))
+        .glassFace(isOn ? .textPrimary : nil, in: shape)
         .contentShape(shape)
         .animation(Motion.change, value: isOn)
     }
 }
 
-/// A full-width secondary action: rule capsule, ink legend, icon plus words ("Log price",
+/// A full-width secondary action: clear glass capsule, ink legend, icon plus words ("Log price",
 /// "Check Gaspy"). Pairs with the flame `GoButton` without competing with it.
 struct SecondaryButton: View {
     let title: String
@@ -103,16 +102,16 @@ struct SecondaryButton: View {
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, Space.sm)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(Color.panel, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.rule, lineWidth: 1))
+            .glassFace(in: .capsule)
             .contentShape(.capsule)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.glassPress)
     }
 }
 
 /// A bar that offers to undo the last delete, for a few seconds: "Fill-up deleted  Undo".
-/// Slides up from the bottom edge and leaves the same way.
+/// The bar is ink glass, the way the system lays glass over content. Slides up from the bottom
+/// edge and leaves the same way.
 ///
 /// ```swift
 /// .overlay(alignment: .bottom) { UndoBar(message: undo?.message, onUndo: { ... }) }
@@ -146,7 +145,7 @@ struct UndoBar: View {
                 .foregroundStyle(Color.ground)
                 .padding(.leading, Space.md)
                 .padding(.trailing, Space.xxs)
-                .background(Color.textPrimary, in: .capsule)
+                .glassEffect(.regular.tint(.textPrimary), in: .capsule)
                 .padding(.horizontal, Space.screen)
                 .padding(.bottom, Space.xs)
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))

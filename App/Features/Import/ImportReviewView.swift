@@ -23,9 +23,10 @@ struct ImportReviewView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: HitTarget.minimum)
-                        .contentShape(.rect)
+                        .glassFace(in: .capsule)
+                        .contentShape(.capsule)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.glassPress)
             }
             .padding(.horizontal, Space.screen)
             .padding(.top, Space.md)

@@ -160,10 +160,13 @@ struct SavedWidenButton: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.textPrimary)
                 .multilineTextAlignment(.center)
+                .padding(.horizontal, Space.md)
+                .padding(.vertical, Space.xs)
                 .frame(maxWidth: .infinity, minHeight: HitTarget.minimum)
-                .contentShape(.rect)
+                .glassFace(in: .rect(cornerRadius: Radius.card, style: .continuous))
+                .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.glassPress)
         .padding(.top, Space.sm)
     }
 }
