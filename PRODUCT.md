@@ -128,6 +128,8 @@ New Zealand dataset is on the phone.
   Sally herself as a white Mercedes Sprinter. He chose it on 2026-12-15 over the road-sign
   design it replaced, which he found "boring and too functional". It is written down in
   `CLAUDE.md` and built in `App/DesignSystem` and `App/Land`. New work extends it.
+- Controls are Liquid Glass (2026-12-16): every button, Today's plan and needs strip, and bars
+  that fade and blur under scrolling content. The art and the content stay flat ink.
 
 ## Evidence on Hand
 

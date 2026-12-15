@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-15T08:19:19+00:00",
+  "generatedAt": "2026-12-15T19:32:49+00:00",
   "title": "Design System: Sally",
   "extensions": {
     "colorMeta": {
@@ -198,7 +198,7 @@
       },
       "figure": {
         "displayName": "Figure",
-        "purpose": "Short figures in strips and keypad keys."
+        "purpose": "Short figures in strips."
       },
       "row-distance": {
         "displayName": "Row distance",
@@ -230,7 +230,12 @@
       {
         "name": "press",
         "value": "spring(duration: 0.16, bounce: 0), scale 0.97",
-        "purpose": "Touch down on any custom control, with a light haptic."
+        "purpose": "Touch down on a row or card that opens something (PressableStyle), with a light haptic. Dims instead under Reduce Motion."
+      },
+      {
+        "name": "glass-press",
+        "value": "no scale; the system glass swells and lights under the finger",
+        "purpose": "Touch down on any button (GlassPressStyle, paired with glassFace), with a light haptic. Dims instead under Reduce Motion."
       },
       {
         "name": "release",
@@ -340,56 +345,105 @@
       "owner": "App/Land/LandLight.swift (LandInks for posters, LandMapInks for the map). Interface never uses these.",
       "nightLampInk": "#F7C873"
     },
-    "platform": "iOS, SwiftUI. Values are points; tokens live in App/DesignSystem (Colors.swift, Metrics.swift, Motion.swift, Typography.swift)."
+    "platform": "iOS, SwiftUI. Values are points; tokens live in App/DesignSystem (Colors.swift, Metrics.swift, Motion.swift, Typography.swift).",
+    "glass": {
+      "api": "glassFace(tint, in: shape) with .buttonStyle(.glassPress), in App/DesignSystem/Glass.swift",
+      "tints": {
+        "flame": "Go button (filled and compact disc): Directions",
+        "text-primary": "InkButton, selected Chip, ActionTile when on, UndoBar",
+        "key-ink": "Lens chips at rest",
+        "sunlight": "The selected lens chip, a switched-on RoundButton",
+        "key-ink-rule": "The row Go disc in lists",
+        "rule-strong": "InkButton when disabled",
+        "clear": "QuietTextButton, SecondaryButton, Chip at rest, ActionTile at rest, RoundButton, NeedsStrip capsule, IdeaPlan panel"
+      },
+      "wordsOnClearGlass": ".primary and .secondary",
+      "neverTint": "paper or any pale ink; leave it clear",
+      "bars": "No solid band behind bars: system soft scroll edge (softScrollEdges), hidden at the top while a screen is on its art (scrollEdgeEffectHidden). BottomBar has no fill and pins with safeAreaBar. Search is the system .searchable field in the navigation bar. Number entry is the system decimal pad.",
+      "notGlass": "Content stays flat: cards, rows, status plates, Panel and the art. No gradients, no drop shadows.",
+      "webApproximation": "Snippets approximate glass with a translucent fill, backdrop-filter blur, a 1px light inner edge and the tint at partial opacity."
+    }
   },
   "components": [
     {
       "name": "Go button",
       "kind": "button",
       "refersTo": "go-button",
-      "description": "The one flame action on a screen: Directions, opening the routes in Maps.",
-      "html": "<button class=\"ds-go\">Directions <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 20v-6a4 4 0 0 1 4-4h9\"/><path d=\"M15 6l4 4-4 4\"/></svg></button>",
-      "css": ".ds-go{display:flex;align-items:center;justify-content:center;gap:8px;width:320px;height:56px;border:none;border-radius:999px;background:#C93D1B;color:#FFF6E2;font-family:Gabarito,system-ui;font-weight:800;font-size:22px;cursor:pointer;transition:transform .16s}.ds-go:active{transform:scale(.97)}.ds-go:focus-visible{outline:3px solid #F7C873;outline-offset:3px}"
+      "description": "The one flame action on a screen: Directions on a 56 pt capsule of flame-tinted glass, opening the routes in Maps. Haptic on press, no scale.",
+      "html": "<div class=\"ds-go-wrap\"><button class=\"ds-go\">Directions <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 20v-6a4 4 0 0 1 4-4h9\"/><path d=\"M15 6l4 4-4 4\"/></svg></button><button class=\"ds-go-compact\" aria-label=\"Directions\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 20v-6a4 4 0 0 1 4-4h9\"/><path d=\"M15 6l4 4-4 4\"/></svg></button></div>",
+      "css": ".ds-go-wrap{display:flex;gap:12px;align-items:center;padding:16px;background:#86CBE0}.ds-go{display:flex;align-items:center;justify-content:center;gap:8px;width:280px;height:56px;border:none;border-radius:999px;background:rgba(201,61,27,.82);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#FFF6E2;font-family:Gabarito,system-ui;font-weight:800;font-size:22px;cursor:pointer;transition:filter .16s}.ds-go-compact{width:44px;height:44px;border:none;border-radius:50%;display:grid;place-items:center;background:rgba(201,61,27,.82);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#FFF6E2;cursor:pointer}.ds-go:active{filter:brightness(1.12)}.ds-go:focus-visible{outline:3px solid #F7C873;outline-offset:3px}@media (prefers-reduced-motion:reduce){.ds-go:active{filter:none;opacity:.8}}.ds-go-compact:active{filter:brightness(1.12)}.ds-go-compact:focus-visible{outline:3px solid #F7C873;outline-offset:3px}@media (prefers-reduced-motion:reduce){.ds-go-compact:active{filter:none;opacity:.8}}"
     },
     {
       "name": "Go disc, row",
       "kind": "button",
       "refersTo": "go-button-row",
-      "description": "Directions in a list row: the quiet ink disc, so a column of flame never shouts.",
+      "description": "Directions in a list row: the same glass disc tinted key-ink-rule, so a column of flame never shouts.",
       "html": "<button class=\"ds-go-row\" aria-label=\"Directions\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 20v-6a4 4 0 0 1 4-4h9\"/><path d=\"M15 6l4 4-4 4\"/></svg></button>",
-      "css": ".ds-go-row{width:44px;height:44px;border:none;border-radius:50%;background:#33606F;color:#FFF6E2;display:grid;place-items:center;cursor:pointer;transition:transform .16s}.ds-go-row:active{transform:scale(.97)}.ds-go-row:focus-visible{outline:3px solid #F7C873;outline-offset:2px}"
+      "css": ".ds-go-row{width:44px;height:44px;border:none;border-radius:50%;background:rgba(51,96,111,.8);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#FFF6E2;display:grid;place-items:center;cursor:pointer;transition:filter .16s}.ds-go-row:active{filter:brightness(1.12)}.ds-go-row:focus-visible{outline:3px solid #F7C873;outline-offset:2px}@media (prefers-reduced-motion:reduce){.ds-go-row:active{filter:none;opacity:.8}}"
     },
     {
       "name": "Needs strip",
       "kind": "custom",
+      "refersTo": "needs-strip",
+      "description": "The four needs and their nearest distance on a clear glass capsule under the art on Today; glyph and figure in .primary. Each column opens its list.",
+      "html": "<div class=\"ds-needs-bg\"><div class=\"ds-needs\"><button><span class=\"ds-g\">&#9679;</span><b>50 m</b></button><button><span class=\"ds-g\">&#9650;</span><b>14 km</b></button><button><span class=\"ds-g\">&#9632;</span><b>250 m</b></button><button><span class=\"ds-g\">&#9670;</span><b>2.3 km</b></button></div></div>",
+      "css": ".ds-needs-bg{padding:16px;background:#7FA98B}.ds-needs{display:flex;width:340px;padding:0 4px;border-radius:999px;background:rgba(255,255,255,.18);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);}.ds-needs button{flex:1;min-height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:none;border:none;color:#143B4E;cursor:pointer}.ds-needs button:active{filter:brightness(1.12)}.ds-needs button:focus-visible{outline:2px solid #143B4E;border-radius:16px}.ds-needs .ds-g{font-size:20px}.ds-needs b{font-family:Gabarito,system-ui;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Plan",
+      "kind": "card",
+      "refersTo": "idea-plan",
+      "description": "Today's idea under the poster's land, what to do and where to sleep, on a 22-cornered clear glass panel with a quiet hairline between rows. Slides with its poster.",
+      "html": "<div class=\"ds-plan-bg\"><div class=\"ds-plan\"><div><b>Walk the Tongariro Crossing</b><small>Full day, 19 km</small></div><hr><div><b>Sleep at Mangahuia</b><small>DOC campsite, 12 km on</small></div></div></div>",
+      "css": ".ds-plan-bg{padding:16px;background:#7FA98B}.ds-plan{width:340px;padding:4px 16px;border-radius:22px;background:rgba(255,255,255,.18);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#143B4E;font-family:system-ui}.ds-plan div{display:flex;flex-direction:column;padding:12px 0}.ds-plan b{font-weight:600;font-size:17px}.ds-plan small{color:#4A6470;font-size:15px}.ds-plan hr{border:none;border-top:1px solid rgba(20,59,78,.15);margin:0}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
       "refersTo": "panel-ink",
-      "description": "The four needs and their nearest distance, on a solid ink panel under the art on Today.",
-      "html": "<div class=\"ds-needs\"><button><span class=\"ds-g\">&#9679;</span><b>50 m</b></button><button><span class=\"ds-g\">&#9650;</span><b>14 km</b></button><button><span class=\"ds-g\">&#9632;</span><b>250 m</b></button><button><span class=\"ds-g\">&#9670;</span><b>2.3 km</b></button></div>",
-      "css": ".ds-needs{display:flex;width:340px;padding:0 4px;background:#143B4E;border-radius:22px}.ds-needs button{flex:1;min-height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:none;border:none;color:#FFF6E2;cursor:pointer;transition:transform .16s}.ds-needs button:active{transform:scale(.97)}.ds-needs button:focus-visible{outline:2px solid #F7C873;border-radius:16px}.ds-needs .ds-g{color:#F7C873;font-size:20px}.ds-needs b{font-family:Gabarito,system-ui;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}"
+      "description": "A solid key-ink or paper block on art, 22 corners, 16 padding, no edge, for things read rather than pressed (Tonight on the map, the trip invitation). Not glass.",
+      "html": "<div class=\"ds-panel-bg\"><div class=\"ds-panel\"><b>Tonight</b><small>Clear, 6 degrees, sunset 8:42 pm</small></div></div>",
+      "css": ".ds-panel-bg{padding:16px;background:#7FA98B}.ds-panel{width:308px;padding:16px;border-radius:22px;background:#143B4E;color:#FFF6E2;font-family:system-ui;display:flex;flex-direction:column;gap:4px}.ds-panel b{font-family:Gabarito,system-ui;font-weight:800;font-size:22px}.ds-panel small{color:#C9D3D4;font-size:15px}"
     },
     {
       "name": "Lens bar",
       "kind": "nav",
       "refersTo": "lens-chip",
-      "description": "What stands on the map: ink capsules, the chosen one in sunlight.",
+      "description": "What stands on the map: glass capsules in one GlassEffectContainer, tinted key-ink with paper words at rest, sunlight with ink words when chosen.",
       "html": "<div class=\"ds-lens\"><button class=\"on\">Sleep</button><button>See</button><button>Shower</button><button>Food</button></div>",
-      "css": ".ds-lens{display:flex;gap:8px;padding:8px;background:#3E7A8A}.ds-lens button{height:44px;padding:0 15px;border:none;border-radius:999px;background:#143B4E;color:#FFF6E2;font-family:Gabarito,system-ui;font-weight:700;font-size:16px;cursor:pointer;transition:background .28s,color .28s,transform .16s}.ds-lens button.on{background:#F7C873;color:#143B4E}.ds-lens button:active{transform:scale(.97)}.ds-lens button:focus-visible{outline:2px solid #FFF6E2;outline-offset:2px}"
+      "css": ".ds-lens{display:flex;gap:8px;padding:8px;background:#3E7A8A}.ds-lens button{height:44px;padding:0 15px;border:none;border-radius:999px;background:rgba(20,59,78,.72);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#FFF6E2;font-family:Gabarito,system-ui;font-weight:700;font-size:16px;cursor:pointer;transition:background .28s,color .28s}.ds-lens button.on{background:rgba(247,200,115,.85);color:#143B4E}.ds-lens button:active{filter:brightness(1.12)}.ds-lens button:focus-visible{outline:2px solid #FFF6E2;outline-offset:2px}"
     },
     {
       "name": "Ink button",
       "kind": "button",
       "refersTo": "ink-button",
-      "description": "The main action on a quiet screen that is not going somewhere.",
-      "html": "<button class=\"ds-ink\">Choose files</button>",
-      "css": ".ds-ink{width:320px;min-height:52px;padding:12px 24px;border:none;border-radius:999px;background:#143B4E;color:#F6EAD0;font-family:system-ui;font-weight:600;font-size:17px;cursor:pointer;transition:transform .16s}.ds-ink:active{transform:scale(.97)}.ds-ink:focus-visible{outline:3px solid #F7C873;outline-offset:3px}.ds-ink:disabled{background:#B9AB8A}"
+      "description": "The main action on a quiet screen that is not going somewhere: a 52 pt capsule of glass tinted text-primary, ground words; tinted rule-strong when disabled.",
+      "html": "<div class=\"ds-ink-bg\"><button class=\"ds-ink\">Choose files</button><button class=\"ds-ink\" disabled>Import</button><button class=\"ds-quiet\">Skip for now</button></div>",
+      "css": ".ds-ink-bg{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;background:#F6EAD0}.ds-ink{width:320px;min-height:52px;padding:12px 24px;border:none;border-radius:999px;background:rgba(20,59,78,.85);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#F6EAD0;font-family:system-ui;font-weight:600;font-size:17px;cursor:pointer;transition:filter .16s}.ds-ink:disabled{background:rgba(185,171,138,.8);cursor:default}.ds-quiet{min-height:44px;padding:10px 20px;border:none;border-radius:999px;background:rgba(20,59,78,.06);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#143B4E;font-family:system-ui;font-weight:600;font-size:17px;cursor:pointer}.ds-ink:active{filter:brightness(1.12)}.ds-ink:focus-visible{outline:3px solid #F7C873;outline-offset:3px}@media (prefers-reduced-motion:reduce){.ds-ink:active{filter:none;opacity:.8}}.ds-quiet:active{filter:brightness(1.12)}.ds-quiet:focus-visible{outline:3px solid #143B4E;outline-offset:2px}@media (prefers-reduced-motion:reduce){.ds-quiet:active{filter:none;opacity:.8}}"
     },
     {
       "name": "Filter chip",
       "kind": "chip",
       "refersTo": "chip",
-      "description": "Filters on quiet screens; selected inverts to ink.",
+      "description": "Filters on quiet screens: clear glass capsules with ink words; selected is glass tinted text-primary with ground words.",
       "html": "<div class=\"ds-chips\"><button class=\"ds-chip on\">All</button><button class=\"ds-chip\">Free</button><button class=\"ds-chip\">DOC <span>48</span></button></div>",
-      "css": ".ds-chips{display:flex;gap:8px;padding:8px;background:#F6EAD0}.ds-chip{height:36px;padding:0 14px;border-radius:999px;border:1px solid #E1D3B3;background:#FFF9EB;color:#143B4E;font-family:system-ui;font-weight:600;font-size:15px;cursor:pointer;transition:background .28s,color .28s,transform .16s}.ds-chip span{color:#4A6470;font-variant-numeric:tabular-nums}.ds-chip.on{background:#143B4E;color:#F6EAD0;border-color:transparent}.ds-chip:active{transform:scale(.97)}.ds-chip:focus-visible{outline:2px solid #143B4E;outline-offset:2px}"
+      "css": ".ds-chips{display:flex;gap:8px;padding:8px;background:#F6EAD0}.ds-chip{height:36px;padding:0 14px;border-radius:999px;border:none;background:rgba(20,59,78,.06);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#143B4E;font-family:system-ui;font-weight:600;font-size:15px;cursor:pointer;transition:background .28s,color .28s}.ds-chip span{color:#4A6470;font-variant-numeric:tabular-nums}.ds-chip.on{background:rgba(20,59,78,.85);color:#F6EAD0}.ds-chip.on span{color:#F6EAD0}.ds-chip:active{filter:brightness(1.08)}.ds-chip:focus-visible{outline:2px solid #143B4E;outline-offset:2px}"
+    },
+    {
+      "name": "Action tile",
+      "kind": "button",
+      "refersTo": "action-tile",
+      "description": "A 68 pt clear glass tile of icon over words on a place (Save, Call, Share); glass tinted text-primary with ground words when on.",
+      "html": "<div class=\"ds-tiles\"><button class=\"ds-at on\"><span>&#9733;</span>Saved</button><button class=\"ds-at\"><span>&#9742;</span>Call</button><button class=\"ds-at\"><span>&#8679;</span>Share</button></div>",
+      "css": ".ds-tiles{display:flex;gap:8px;padding:16px;background:#F6EAD0}.ds-at{flex:1;width:96px;height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:none;border-radius:14px;background:rgba(20,59,78,.06);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#143B4E;font-family:system-ui;font-weight:600;font-size:13px;cursor:pointer}.ds-at span{font-size:20px}.ds-at.on{background:rgba(20,59,78,.85);color:#F6EAD0}.ds-at:active{filter:brightness(1.08)}.ds-at:focus-visible{outline:2px solid #143B4E;outline-offset:2px}"
+    },
+    {
+      "name": "Round button",
+      "kind": "button",
+      "refersTo": "round-button",
+      "description": "A 46 pt clear glass disc on art (settings, compass, locate), glyph in .primary; tinted sunlight with an ink glyph when on.",
+      "html": "<div class=\"ds-rounds\"><button class=\"ds-round\" aria-label=\"Settings\">&#9881;</button><button class=\"ds-round on\" aria-label=\"Land\">&#9650;</button></div>",
+      "css": ".ds-rounds{display:flex;gap:12px;padding:12px;background:#7FA98B}.ds-round{width:46px;height:46px;border-radius:50%;border:none;background:rgba(255,255,255,.18);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);color:#143B4E;font-size:20px;cursor:pointer;transition:filter .16s}.ds-round.on{background:rgba(247,200,115,.85)}.ds-round:active{filter:brightness(1.12)}.ds-round:focus-visible{outline:2px solid #FFF6E2;outline-offset:2px}"
     },
     {
       "name": "Card with place rows",
@@ -406,21 +460,14 @@
       "description": "Icon plus words. Open is bush text; cautions sunlight plates; closed a clay plate.",
       "html": "<div class=\"ds-plates\"><span class=\"ds-open\">&#10003; Open until 10 pm</span><span class=\"ds-plate ds-soon\">&#9719; Closes in 25 min</span><span class=\"ds-plate ds-closed\">&#10005; Closed, opens 7 am</span><span class=\"ds-plate ds-soon\">Members only</span></div>",
       "css": ".ds-plates{display:flex;flex-wrap:wrap;gap:10px;padding:12px;background:#F6EAD0;font-family:system-ui;font-weight:600;font-size:13px}.ds-open{color:#1E5A45}.ds-plate{padding:3px 7px;border-radius:6px}.ds-soon{background:#F7C873;color:#143B4E}.ds-closed{background:#A8371F;color:#FFF6E2}"
-    },
-    {
-      "name": "Round button",
-      "kind": "button",
-      "refersTo": "round-button",
-      "description": "A solid disc on art: settings, compass, locate. Sunlight when on.",
-      "html": "<div class=\"ds-rounds\"><button class=\"ds-round\" aria-label=\"Settings\">&#9881;</button><button class=\"ds-round on\" aria-label=\"Land\">&#9650;</button></div>",
-      "css": ".ds-rounds{display:flex;gap:12px;padding:12px;background:#7FA98B}.ds-round{width:46px;height:46px;border-radius:50%;border:none;background:#143B4E;color:#FFF6E2;font-size:20px;cursor:pointer;transition:transform .16s}.ds-round.on{background:#F7C873;color:#143B4E}.ds-round:active{transform:scale(.97)}.ds-round:focus-visible{outline:2px solid #FFF6E2;outline-offset:2px}"
     }
   ],
   "narrative": {
     "northStar": "The Poster a Day",
-    "overview": "Sally's world is the New Zealand travel poster of the 1930s: flat lithographic inks, banded skies, cut-paper hills in a lit tone and a shaded tone, one sun, one big name across the top. The difference is that Sally's posters are drawn live, on the phone, from the true shape of the land (a bundled height grid ray-marched by one Metal shader) and from the real sun and moon for where he is and what time it is. The art is the boldness. It runs edge to edge, under the status bar, and the interface sits on it in solid ink panels that never fight it.\n\nTwo kinds of screen share one set of inks. **Art screens** (Today's posters, the Map, the Trip wall, the top of a place) carry the land, a Gabarito name fitted to the width, and solid `key-ink` or `paper` panels. **Quiet screens** (lists, detail bodies, Search, Settings, Diesel, Import) are printed stock: `ground` paper by day and deep ink by night, with `panel` cards edged by a hairline `rule`. Nothing floats, nothing glows, nothing blends. Depth is the order of the printing: sky behind land behind panel.\n\nEverything is drawn in code. The land, the plants, the white Sprinter, the app icon and every pictogram are code or SF Symbols. The only raster content is openly licensed Wikimedia Commons photos, always shown with their credit.",
+    "overview": "Sally's world is the New Zealand travel poster of the 1930s: flat lithographic inks, banded skies, cut-paper hills in a lit tone and a shaded tone, one sun, one big name across the top. The difference is that Sally's posters are drawn live, on the phone, from the true shape of the land (a bundled height grid ray-marched by one Metal shader) and from the real sun and moon for where he is and what time it is. The art is the boldness. It runs edge to edge, under the status bar, and the interface sits on it as Liquid Glass, which lets the art show through and never fights it.\n\nTwo kinds of screen share one set of inks. **Art screens** (Today's posters, the Map, the Trip wall, the top of a place) carry the land, a Gabarito name fitted to the width, and glass controls over it. **Quiet screens** (lists, detail bodies, Search, Settings, Diesel, Import) are printed stock: `ground` paper by day and deep ink by night, with `panel` cards edged by a hairline `rule`. The print never blends or glows. The one thing that floats is the glass of the controls, which is how a finger knows what it can press. Depth is the order of the printing, sky behind land behind panel, with the glass laid on top.\n\nEverything is drawn in code. The land, the plants, the white Sprinter, the app icon and every pictogram are code or SF Symbols. The only raster content is openly licensed Wikimedia Commons photos, always shown with their credit.",
     "keyCharacteristics": [
-      "Flat ink everywhere: skies, land, water and panels are bands of solid colour, never a blend.",
+      "Flat ink in the art and the content: skies, land, water, cards and panels are bands of solid colour, never a blend.",
+      "Liquid Glass for controls and chrome only: every button, Today's plan and needs strip, and bars that fade and blur under scrolling content. Glass is tinted by what it does, or clear.",
       "One deep blue-green (`key-ink`) and one warm paper (`paper`) key every poster and every panel.",
       "`flame` is the one action colour, on one control per screen.",
       "Gabarito at 800 and 900 for names and figures; SF Pro for everything else.",
@@ -430,7 +477,7 @@
     "rules": [
       {
         "name": "The Flat Ink Rule",
-        "body": "Every fill is one solid colour. No gradients, no blur on content, no drop shadows on art. A sky is four bands with a wobbled edge, not a blend.",
+        "body": "Every fill in the art and the content is one solid colour. No gradients and no drop shadows. The only blur is the system's: the glass of a control and the soft scroll edge under a bar, never content itself. A sky is four bands with a wobbled edge, not a blend.",
         "section": "colors"
       },
       {
@@ -465,22 +512,32 @@
       },
       {
         "name": "The Printed Flat Rule",
-        "body": "A panel on art is one opaque ink with no blur and no shadow. A card on a quiet screen is `panel` with a hairline `rule`. If something needs to stand forward, it changes ink, not elevation.",
+        "body": "Content is printed: a card on a quiet screen is `panel` with a hairline `rule`, a `Panel` on art is one opaque ink, and neither has blur or shadow. If content needs to stand forward, it changes ink, not elevation.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Glass Rule",
+        "body": "Glass is for what a finger uses, and for the system's chrome. A button is glass in its own shape (`glassFace`), tinted with the ink that says what it does or left clear; words on clear glass are `.primary` and `.secondary`, so they read over whatever is behind. Never tint glass with `paper` or a pale ink: it goes yellow, worst at night. Rows and cards that open something are content, not buttons, and stay flat.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** fill every surface with one flat ink from the tokens; let sky, land and water come only from `LandLight`.",
+      "**Do** fill every surface of the art and the content with one flat ink from the tokens; let sky, land and water come only from `LandLight`.",
+      "**Do** make every button glass with `glassFace` and `.glassPress`: tinted by what it does, or clear.",
+      "**Do** let bars fade with the soft scroll edge, and hide the top edge while a screen is still on its art.",
       "**Do** keep exactly one flame control on a screen: the Directions button, or the compact Go on the card in front.",
       "**Do** pair every status colour with an icon and words; clay only ever as a plate or text beside an icon.",
       "**Do** set text on a sky in the light's `titleInk` or `secondaryInk`, so it reads against its own light.",
       "**Do** use Gabarito only for names, titles and figures, with tabular numerals, and SF Pro for the rest, in sentence case.",
       "**Do** use the system tab bar with Search as the detached trailing button.",
-      "**Do** honour Reduce Motion: no light-up, no parallax, no camera flight, crossfades in place of movement, dimming in place of the press scale.",
+      "**Do** honour Reduce Motion: no light-up, no parallax, no camera flight, crossfades in place of movement, dimming in place of the press.",
       "**Do** say only what the data says: hours only as the data gives them and a quiet unknown when it has none, camp fees as the source gives them, \"Check the signs on site\" on every freedom or unknown-fee camp, diesel prices only as Malin logged them, with their age."
     ],
     "donts": [
-      "**Don't** use a gradient, blur or drop shadow anywhere in the interface or the art.",
+      "**Don't** use a gradient or a drop shadow anywhere in the interface or the art, or blur content; the system's glass and soft scroll edge are the only blur.",
+      "**Don't** make content glass: cards, rows, status and the art stay flat.",
+      "**Don't** tint glass with `paper` or another pale ink; leave it clear.",
+      "**Don't** put a solid band behind a bar, draw a search field in a screen's content, or build a custom keypad.",
       "**Don't** use flame for anything that is not the action, or put two flame controls on one screen.",
       "**Don't** use scene inks (sky, land, water, snow) in interface chrome.",
       "**Don't** set all-caps labels, letter-spaced small labels or a small label above a heading.",

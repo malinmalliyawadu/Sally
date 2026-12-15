@@ -5,7 +5,7 @@ import SwiftUI
 /// the art behind is dark.
 ///
 /// ```swift
-/// Panel { NeedsStrip(...) }
+/// Panel { Text("Tonight").lettering(.legend) }
 /// Panel(.paper, padding: Space.md) { ... }
 /// ```
 struct Panel<Content: View>: View {
@@ -101,7 +101,7 @@ struct RoundButton: View {
 /// take whichever ink reads over what is behind. One tap to each list.
 ///
 /// ```swift
-/// NeedsStrip(stock: .ink, meters: { model.best(for: $0)?.distanceMeters }) { open($0) }
+/// NeedsStrip(meters: { model.best(for: $0)?.distanceMeters }) { open($0) }
 /// ```
 struct NeedsStrip: View {
     let meters: (Essential) -> Double?

@@ -44,6 +44,14 @@ Still standing from before:
 - The app is called **Sally**.
 - **No gradients.** He has rejected gradient designs as tacky on two earlier projects. Every
   fill is flat: skies, land and panels are bands of flat ink, never a blend.
+- **Controls are Liquid Glass** (2026-12-16, PR 7). He asked for "liquid glass for all the
+  buttons", then for Today's needs strip and plan, and for bars that fade and blur under
+  scrolling content instead of cutting it off with a solid band. Glass is for controls and
+  chrome only: the art, cards, rows and status stay flat ink.
+- **Number entry uses the system keypad** ("Just use the normal number keypad"). No custom
+  keypads.
+- **Search fields live in the navigation bar**: the system `.searchable` field, never a field
+  drawn in a screen's content.
 - **Search is detached from the other tabs**: the system tab bar with Search as its own
   separate button at the trailing end. Never a custom tab bar. No tab per category.
 - **Route recommendations are shelved** ("forget about route for now"). No Route tab, road
@@ -181,9 +189,32 @@ Tourist Department printed in the 1930s to get people out to see the country. Sa
 country. Except hers are drawn live, from the true shape of the land and the light right now.
 
 **The art is the boldness.** It fills the screen, edge to edge, under the status bar. Interface
-sits on it in solid ink panels and never fights it. No cards floating on grey, no dashboards.
+sits on it as Liquid Glass and never fights it: the glass shows the art through it. No cards
+floating on grey, no dashboards.
 
-### Ink (all flat; no gradients, no blur on content, no drop shadows on art)
+### Glass
+
+Liquid Glass is the one material in Sally, and it is only for things a finger uses and for the
+system's own chrome. Content is never glass.
+
+- **Every button is glass**, through one helper: `glassFace(_:in:)` (interactive glass in the
+  button's shape) with `.buttonStyle(.glassPress)` (a light haptic; the glass answers the press,
+  so no scale). The tint says what it does: `flame` for Directions, `textPrimary` or `keyInk`
+  for a screen's main action and a chosen chip, `sunlight` for the chosen lens or a switched-on
+  round button. Quiet buttons, chips at rest and round buttons are clear glass, like the
+  system's search button.
+- **Today's plan and needs strip are clear glass** over the poster. Words on clear glass are
+  `.primary` and `.secondary`, so they read over whatever art is behind.
+- **Bars fade, never band.** Scrolling screens use the system soft scroll edge
+  (`.softScrollEdges()`): content blurs and fades under the bars while it scrolls, and over art
+  at rest there is no edge at all (`scrollEdgeEffectHidden`). Bottom bars pin with
+  `.safeAreaBar` so the edge shows under them too. No solid bar backgrounds.
+- **Search** is the system field in the navigation bar, its placeholder inked by
+  `SearchPlaceholderInk` so it reads on the glass.
+- Do not tint glass with `paper` or a pale ink: it goes yellow, worst at night. Use clear glass.
+- Rows and cards that open something stay flat and use `.pressable` (scale 0.97).
+
+### Ink (all flat; no gradients, no drop shadows on art)
 
 | Token | Hex | Job |
 |---|---|---|
@@ -213,8 +244,8 @@ bearing decides which faces are lit. Text on a poster takes its colour from the 
 ### Components (live in `App/DesignSystem`)
 
 `LandPoster` (the art, from `App/Land`), `PosterTitle` (a name fitted to the width), `GoButton`
-(flame, the only one on a screen), `NeedsStrip`, `LensBar`, `Panel` and `RoundButton` (solid, on
-art), `.statusBarInk(on:)` (which way the clock reads over art), `SprinterMark` (the van),
+(flame, the only one on a screen), `NeedsStrip` and `RoundButton` (clear glass, on art),
+`LensBar`, `Panel` (solid ink, on art), `glassFace` and `glassPress` (every button), `BottomBar`, `.statusBarInk(on:)` (which way the clock reads over art), `SprinterMark` (the van),
 `PlaceTile` (photo or pictogram), `PlaceRow`, `StatusPlate` (icon plus words), `Card`, `SectionHeader`, `Chip`, `EmptyState`, `InkButton`. `PhotoImage` and
 `PhotoCredit` show the bundled photos. Build screens from these.
 
@@ -223,9 +254,11 @@ art), `.statusBarInk(on:)` (which way the clock reads over art), `SprinterMark` 
 Posters are alive but calm. The signature: **the light comes up**. On first open the poster
 starts in its pre-dawn inks and the sun climbs to now, about 1.2 s, once a day. Swiping between
 ideas moves art and title at different rates. On the map the camera flies between places.
-Everything else is feedback: press scale 0.97 with a light haptic, numerals roll, springs for
+Everything else is feedback: glass buttons swell under the finger with a light haptic, rows and
+cards press to 0.97, numerals roll, springs for
 anything a finger starts, 150 to 300 ms, exits faster than entrances, everything interruptible.
-With Reduce Motion: no light-up, no parallax, no flying, crossfades only.
+With Reduce Motion: no light-up, no parallax, no flying, crossfades only, and a pressed button
+dims instead of moving.
 
 ### Copy
 
