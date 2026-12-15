@@ -93,7 +93,7 @@ struct FillUpForm: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .scrollEdgeBacking()
+            .softScrollEdges()
             .background(Color.ground)
             .barTitle(isEditing ? "Edit fill-up" : "Log fill-up")
             .toolbar {

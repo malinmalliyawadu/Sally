@@ -5,7 +5,7 @@ import SwiftUI
 /// the art behind is dark.
 ///
 /// ```swift
-/// Panel { NeedsStrip(...) }
+/// Panel { Text("Tonight").lettering(.legend) }
 /// Panel(.paper, padding: Space.md) { ... }
 /// ```
 struct Panel<Content: View>: View {
@@ -54,7 +54,8 @@ struct Panel<Content: View>: View {
 }
 
 /// A round control that floats on art: settings on a poster, the compass and locate buttons
-/// on the map. Solid ink with a paper glyph, or the reverse; 46 pt.
+/// on the map. Clear glass, like the system's own Search button beside the tab bar: the glyph
+/// takes whichever ink reads over the art behind it. Sunlight glass when on; 46 pt.
 ///
 /// ```swift
 /// RoundButton("Settings", systemImage: "gearshape.fill") { ... }
@@ -62,19 +63,17 @@ struct Panel<Content: View>: View {
 struct RoundButton: View {
     let title: String
     let systemImage: String
-    var stock: Panel<EmptyView>.Stock = .ink
     var isOn = false
     /// Degrees to turn the glyph, for a compass.
     var rotation: Double = 0
     let action: () -> Void
 
     init(
-        _ title: String, systemImage: String, stock: Panel<EmptyView>.Stock = .ink, isOn: Bool = false,
-        rotation: Double = 0, action: @escaping () -> Void
+        _ title: String, systemImage: String, isOn: Bool = false, rotation: Double = 0,
+        action: @escaping () -> Void
     ) {
         self.title = title
         self.systemImage = systemImage
-        self.stock = stock
         self.isOn = isOn
         self.rotation = rotation
         self.action = action
@@ -86,24 +85,25 @@ struct RoundButton: View {
                 .font(.system(size: 18, weight: .bold))
                 .rotationEffect(.degrees(rotation))
                 .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(isOn ? Color.keyInk : stock.text)
+                .foregroundStyle(isOn ? AnyShapeStyle(Color.keyInk) : AnyShapeStyle(.primary))
                 .frame(width: 46, height: 46)
-                .background(isOn ? Color.sunlight : stock.fill, in: .circle)
+                .glassFace(isOn ? .sunlight : nil, in: .circle)
                 .contentShape(.circle)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.glassPress)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
-/// The four needs and how far each one is, under the art on Today. One tap to each list.
+/// The four needs and how far each one is, under the art on Today, on one capsule of clear
+/// interactive glass that sits over the art like the tab bar below it: its glyphs and figures
+/// take whichever ink reads over what is behind. One tap to each list.
 ///
 /// ```swift
-/// NeedsStrip(stock: .ink, meters: { model.best(for: $0)?.distanceMeters }) { open($0) }
+/// NeedsStrip(meters: { model.best(for: $0)?.distanceMeters }) { open($0) }
 /// ```
 struct NeedsStrip: View {
-    var stock: Panel<EmptyView>.Stock = .ink
     let meters: (Essential) -> Double?
     let action: (Essential) -> Void
 
@@ -111,15 +111,15 @@ struct NeedsStrip: View {
         HStack(spacing: 0) {
             ForEach(Essential.allCases, id: \.self) { need in
                 Button { action(need) } label: { item(need) }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.glassPress)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(label(need))
                     .accessibilityHint("Shows the list")
                     .accessibilityAddTraits(.isButton)
             }
         }
-        .padding(.horizontal, Space.xxs)
-        .background(stock.fill, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+        .padding(.horizontal, Space.sm)
+        .glassFace(in: .capsule)
         .artTypeLimit()
     }
 
@@ -127,7 +127,6 @@ struct NeedsStrip: View {
         VStack(spacing: 5) {
             Image(systemName: need.symbolName)
                 .font(.system(size: 21, weight: .bold))
-                .foregroundStyle(stock == .ink ? Color.sunlight : Color.keyInk)
                 .frame(height: 26)
             Group {
                 if let parts = meters(need).map(Format.distanceParts) {
@@ -138,10 +137,10 @@ struct NeedsStrip: View {
                 }
             }
             .lettering(.label)
-            .foregroundStyle(stock.text)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
         }
+        .foregroundStyle(.primary)
         .frame(maxWidth: .infinity, minHeight: 74)
         .contentShape(.rect)
     }
@@ -159,8 +158,8 @@ struct LensItem: Identifiable, Hashable {
     let symbol: String
 }
 
-/// The row of lenses over the map: each decides what stands on the land. The chosen one is
-/// sunlight and keeps itself in view; the rest are ink.
+/// The row of lenses over the map: each decides what stands on the land. Each is a glass
+/// capsule; the chosen one is sunlight glass and keeps itself in view; the rest are ink glass.
 ///
 /// ```swift
 /// LensBar(items: lenses, selection: $lens)
@@ -173,9 +172,11 @@ struct LensBar: View {
     var body: some View {
         ScrollViewReader { scroller in
             ScrollView(.horizontal) {
-                HStack(spacing: Space.xs) {
-                    ForEach(items) { item in
-                        chip(item).id(item.id)
+                GlassEffectContainer(spacing: Space.xs) {
+                    HStack(spacing: Space.xs) {
+                        ForEach(items) { item in
+                            chip(item).id(item.id)
+                        }
                     }
                 }
                 .padding(.horizontal, Space.screen)
@@ -204,11 +205,11 @@ struct LensBar: View {
             .foregroundStyle(isSelected ? Color.keyInk : Color.paper)
             .padding(.horizontal, 15)
             .frame(minHeight: HitTarget.minimum)
-            .background(isSelected ? Color.sunlight : Color.keyInk, in: .capsule)
+            .glassFace(isSelected ? .sunlight : .keyInk, in: .capsule)
             .contentShape(.capsule)
             .animation(Motion.change, value: isSelected)
         }
-        .buttonStyle(PressableStyle(haptic: false))
+        .buttonStyle(GlassPressStyle(haptic: false))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -239,7 +240,7 @@ struct SprinterMark: View {
         )
         HStack {
             RoundButton("Settings", systemImage: "gearshape.fill") {}
-            RoundButton("Locate", systemImage: "location.fill", stock: .paper) {}
+            RoundButton("Locate", systemImage: "location.fill") {}
             RoundButton("Land", systemImage: "mountain.2.fill", isOn: true) {}
         }
         NeedsStrip(meters: { _ in 2_400 }) { _ in }.padding(.horizontal)

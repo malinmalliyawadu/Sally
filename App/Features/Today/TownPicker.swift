@@ -48,7 +48,7 @@ struct TownPicker: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .scrollEdgeBacking()
+            .softScrollEdges()
             .background(Color.ground)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Town or city")
             .navigationTitle("Plan around")

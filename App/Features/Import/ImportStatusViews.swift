@@ -124,8 +124,8 @@ struct ImportProblemView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
-        .scrollEdgeBacking()
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .softScrollEdges()
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             BottomBar {
                 InkButton("Choose other files", systemImage: "folder", action: chooseAgain)
             }
@@ -199,8 +199,8 @@ struct ImportDoneView: View {
             .padding(.bottom, Space.xl)
         }
         .scrollIndicators(.hidden)
-        .scrollEdgeBacking()
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .softScrollEdges()
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             BottomBar {
                 InkButton("See them", systemImage: "bookmark.fill") { model.show(.search, route: .saved) }
                 QuietTextButton("Import more", action: importMore)

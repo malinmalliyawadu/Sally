@@ -34,50 +34,17 @@ extension View {
     }
 }
 
-/// A solid surface-coloured band behind the status bar and the navigation bar, for every
-/// scrolling screen. iOS 26 navigation bars are transparent and some screens hide theirs,
-/// so without it content scrolls visibly under the clock and the floating back button. The
-/// band fills everything above the scroll view's safe area (status bar only on a screen with
-/// a hidden bar; status bar plus bar on a screen with one) and a rule appears under it
-/// once content has scrolled beneath. The bar's own controls and title draw
-/// on top. No blur on content.
+/// The system's soft scroll edge, top and bottom, for every scrolling screen: content that
+/// scrolls under the navigation bar, the status bar or a `safeAreaBar` fades and blurs away
+/// beneath it, and at rest, with nothing underneath, there is nothing there at all. The bars
+/// themselves stay clear, so the glass buttons sit straight on the screen.
 ///
 /// Apply it to the `ScrollView`, `List` or `Form` itself:
 /// ```swift
-/// ScrollView { ... }.scrollEdgeBacking()
+/// ScrollView { ... }.softScrollEdges()
 /// ```
-struct ScrollEdgeBacking: ViewModifier {
-    @State private var scrolled = false
-    @Environment(\.displayScale) private var displayScale
-
-    func body(content: Content) -> some View {
-        content
-            // A visible bar: solid surface behind its title and buttons.
-            .toolbarBackground(Color.ground, for: .navigationBar)
-            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top > 2
-            } action: { _, isScrolled in
-                scrolled = isScrolled
-            }
-            .overlay(alignment: .top) {
-                Rectangle()
-                    .fill(Color.rule)
-                    .frame(height: 1 / displayScale)
-                    .opacity(scrolled ? 1 : 0)
-                    .animation(Motion.change, value: scrolled)
-                    .background(alignment: .bottom) {
-                        Color.ground.ignoresSafeArea(edges: .top).frame(height: 0)
-                    }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-    }
-}
-
 extension View {
-    /// See `ScrollEdgeBacking`.
-    func scrollEdgeBacking() -> some View {
-        modifier(ScrollEdgeBacking())
+    func softScrollEdges() -> some View {
+        scrollEdgeEffectStyle(.soft, for: .all)
     }
 }

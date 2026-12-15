@@ -27,7 +27,7 @@ struct PhotoCreditsView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .scrollEdgeBacking()
+        .softScrollEdges()
         .background(Color.ground)
         .barTitle("Photo credits")
     }

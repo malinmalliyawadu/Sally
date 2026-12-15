@@ -1,11 +1,11 @@
 import SallyCore
 import SwiftUI
 
-/// The plan under a poster, on one solid panel: what to do there, then where to sleep after.
-/// Each row opens its place. Ink by day, paper when the art is dark.
+/// The plan under a poster, on one panel of clear glass: what to do there, then where to sleep
+/// after. Each row opens its place. Like the needs strip and the tab bar under it, its words
+/// take whichever ink reads over the art behind.
 struct IdeaPlan: View {
     let idea: DayIdea
-    let stock: Panel<EmptyView>.Stock
     let open: (DayIdea.Step) -> Void
 
     @Environment(AppModel.self) private var model
@@ -15,15 +15,15 @@ struct IdeaPlan: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 if index > 0 {
                     Rectangle()
-                        .fill(stock == .ink ? Color.keyInkRule : Color.paperRule)
+                        .fill(.quaternary)
                         .frame(height: 1)
                         .padding(.leading, Self.textInset)
                 }
-                PlanRow(row: row, stock: stock) { open(row.step) }
+                PlanRow(row: row) { open(row.step) }
             }
         }
         .padding(.vertical, Space.xxs)
-        .background(stock.fill, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.panel, style: .continuous))
     }
 
     /// Where row text starts, past the pictogram.
@@ -112,7 +112,6 @@ struct IdeaPlan: View {
 /// One line of the plan: pictogram, what it is and a quieter line, the photo if there is one.
 private struct PlanRow: View {
     let row: IdeaPlan.Row
-    let stock: Panel<EmptyView>.Stock
     let action: () -> Void
 
     var body: some View {
@@ -120,23 +119,23 @@ private struct PlanRow: View {
             HStack(alignment: .center, spacing: Space.sm) {
                 Image(systemName: row.symbol)
                     .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(stock == .ink ? Color.sunlight : Color.keyInk)
+                    .foregroundStyle(.primary)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(stock.text)
+                        .foregroundStyle(.primary)
                         .lineLimit(2)
                     if let detail = row.detail {
                         Text(detail)
                             .font(.subheadline)
-                            .foregroundStyle(stock.secondaryText)
+                            .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
                     if let photo = row.photo {
                         Text("Photo: \(photo.credit)")
                             .font(.caption2)
-                            .foregroundStyle(stock.secondaryText)
+                            .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
                 }
@@ -150,7 +149,7 @@ private struct PlanRow: View {
                 } else {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.bold))
-                        .foregroundStyle(stock.secondaryText)
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, Space.md)

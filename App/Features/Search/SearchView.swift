@@ -53,7 +53,7 @@ struct SearchView: View {
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.immediately)
-            .scrollEdgeBacking()
+            .softScrollEdges()
             .background(Color.ground)
             .modifier(OwnSearchField(isOn: ownsSearchField, text: $query))
             .background { SearchPlaceholderInk().frame(width: 0, height: 0).accessibilityHidden(true) }
@@ -139,15 +139,20 @@ extension SearchView {
     static let prompt = "Places, your pins and towns"
 }
 
-/// Inks the system search field's placeholder so it reads at 4.5:1 or better.
+/// Inks the system search field's placeholder so it reads at 4.5:1 or better, on Search and
+/// on Your places.
 ///
-/// The system's placeholder grey is about 2.3:1 on the field by day and 3.5:1 by night. SwiftUI drops any colour given to the
-/// `.searchable` prompt `Text`, and UIKit's appearance proxies do not reach the placeholder,
-/// so this zero-size view finds the field in its window and gives it an attributed
-/// placeholder with the same words. The field stays the system's own; only the placeholder's
-/// colour changes. It looks again whenever the Search screen lays out, so a field the system
-/// rebuilds (the iOS 26 tab bar's, on returning to the tab) is inked too.
-private struct SearchPlaceholderInk: UIViewRepresentable {
+/// The system's placeholder grey is about 2.3:1 on the glass field by day. SwiftUI drops any
+/// colour given to the `.searchable` prompt `Text`, and UIKit's appearance proxies do not reach
+/// the placeholder, so this zero-size view finds the search fields in its window and gives
+/// each an attributed placeholder with its own words in `textSecondary`: quieter than typed
+/// text, which is `textPrimary`, and still readable. The field stays the system's own. It
+/// looks again whenever the screen lays out, so a field the system rebuilds is inked too.
+///
+/// ```swift
+/// .background { SearchPlaceholderInk().frame(width: 0, height: 0).accessibilityHidden(true) }
+/// ```
+struct SearchPlaceholderInk: UIViewRepresentable {
     func makeUIView(context: Context) -> Probe { Probe() }
     func updateUIView(_ probe: Probe, context: Context) { probe.inkSoon() }
 
@@ -169,19 +174,15 @@ private struct SearchPlaceholderInk: UIViewRepresentable {
 
         private func ink() {
             guard let window else { return }
-            for field in Self.searchFields(in: window) where field.placeholder == SearchView.prompt {
+            for field in Self.searchFields(in: window) {
+                guard let words = field.placeholder, !words.isEmpty else { continue }
                 let current = field.attributedPlaceholder?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor
                 guard current !== Self.ink else { continue }
-                field.attributedPlaceholder = NSAttributedString(string: SearchView.prompt, attributes: [.foregroundColor: Self.ink])
+                field.attributedPlaceholder = NSAttributedString(string: words, attributes: [.foregroundColor: Self.ink])
             }
         }
 
-        /// The field draws its placeholder at about 77% over its own fill, so by day
-        /// `textSecondary` would land at 3.1:1; `textPrimary` lands at about 5:1, and reads as
-        /// secondary after that blend. By night `textSecondary` lands at 5:1.
-        private static let ink = UIColor { traits in
-            UIColor(traits.userInterfaceStyle == .dark ? Color.textSecondary : Color.textPrimary).resolvedColor(with: traits)
-        }
+        private static let ink = UIColor(Color.textSecondary)
 
         private static func searchFields(in view: UIView) -> [UISearchTextField] {
             if let field = view as? UISearchTextField { return [field] }
@@ -190,13 +191,15 @@ private struct SearchPlaceholderInk: UIViewRepresentable {
     }
 }
 
+/// The Search screen's own field (iOS 27 and later): the system field in the navigation bar,
+/// always showing, the same as Your places.
 private struct OwnSearchField: ViewModifier {
     let isOn: Bool
     @Binding var text: String
 
     func body(content: Content) -> some View {
         if isOn {
-            content.searchable(text: $text, placement: .automatic, prompt: SearchView.prompt)
+            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: SearchView.prompt)
         } else {
             content
         }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The primary action on a quiet screen that is not "go here": an ink capsule with a
+/// The primary action on a quiet screen that is not "go here": an ink glass capsule with a
 /// surface-coloured legend ("Choose files", "Import 1,160 places", "See them"). Flame stays
 /// reserved for `GoButton`.
 ///
@@ -41,17 +41,17 @@ struct InkButton: View {
             .padding(.horizontal, Space.lg)
             .padding(.vertical, Space.sm)
             .frame(maxWidth: isWide ? .infinity : nil, minHeight: 52)
-            .background(isEnabled ? Color.textPrimary : Color.ruleStrong, in: .capsule)
+            .glassFace(isEnabled ? .textPrimary : .ruleStrong, in: .capsule)
             .contentShape(.capsule)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.glassPress)
         .disabled(!isEnabled)
         .animation(Motion.change, value: title)
     }
 }
 
-/// A quiet text action under an `InkButton` ("Done", "Choose other files"). Always ink:
-/// a destructive one confirms in a system dialog, which carries the red.
+/// A quiet action under an `InkButton` ("Done", "Choose other files"): clear glass with an
+/// ink legend. Always ink: a destructive one confirms in a system dialog, which carries the red.
 struct QuietTextButton: View {
     let title: String
     var role: ButtonRole?
@@ -69,9 +69,10 @@ struct QuietTextButton: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(Color.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: HitTarget.minimum)
-                .contentShape(.rect)
+                .glassFace(in: .capsule)
+                .contentShape(.capsule)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.glassPress)
     }
 }
 

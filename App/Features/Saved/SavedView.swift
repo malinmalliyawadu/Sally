@@ -28,7 +28,6 @@ struct SavedView: View {
     @State private var undoTask: Task<Void, Never>?
     @State private var arrival = Arrival()
     @State private var arrivalTask: Task<Void, Never>?
-    @FocusState private var searchFocused: Bool
 
     /// How many of the nearest stand on the panel.
     static let leadCount = 3
@@ -39,7 +38,7 @@ struct SavedView: View {
                 .padding(.top, Space.xs)
                 .savedRow()
             if let listing {
-                SavedControls(listing: listing, scope: $scope, list: $list, query: $query, focus: $searchFocused)
+                SavedControls(listing: listing, scope: $scope, list: $list, query: $query)
                     .savedRow()
                 content(listing)
             }
@@ -50,9 +49,11 @@ struct SavedView: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
         .environment(\.defaultMinListRowHeight, 0)
-        .scrollEdgeBacking()
+        .softScrollEdges()
         .background(Color.ground)
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(SavedSearch(text: $query, isOn: (listing?.totalCount ?? 0) > 0))
+        .background { SearchPlaceholderInk().frame(width: 0, height: 0).accessibilityHidden(true) }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { moreMenu } }
         .onScrollPhaseChange { _, phase in
             if phase == .interacting { finishArrival() }
@@ -312,5 +313,24 @@ extension View {
         listRowInsets(EdgeInsets(top: 0, leading: Space.screen, bottom: 0, trailing: Space.screen))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+    }
+}
+
+/// Search within Your places: the system field in the navigation bar, once there is anything
+/// to search.
+private struct SavedSearch: ViewModifier {
+    @Binding var text: String
+    let isOn: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.searchable(
+                text: $text, placement: .navigationBarDrawer(displayMode: .always),
+                prompt: typeSize.isAccessibilitySize ? "Search yours" : "Search names, notes and tags"
+            )
+        } else {
+            content
+        }
     }
 }

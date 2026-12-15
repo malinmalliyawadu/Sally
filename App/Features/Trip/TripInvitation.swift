@@ -79,10 +79,10 @@ struct TripLogControl: View {
                         .foregroundStyle(Color.paper)
                         .padding(.horizontal, Space.lg)
                         .frame(minHeight: 48)
-                        .background(Color.keyInk, in: .capsule)
+                        .glassFace(.keyInk, in: .capsule)
                         .contentShape(.capsule)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.glassPress)
             }
         }
         .artTypeLimit()

@@ -86,7 +86,7 @@ struct ImportedPlacesView: View {
             .padding(.bottom, Space.xl * 2)
         }
         .scrollIndicators(.hidden)
-        .scrollEdgeBacking()
+        .softScrollEdges()
         .background(Color.ground)
         .barTitle("Imported places")
         .confirmationDialog(
