@@ -1,0 +1,33 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          172.6362,
+          -43.532
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "address": "1 Example Road, Christchurch 8011, New Zealand",
+        "name": "Home"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          174.7633,
+          -36.8485
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "address": "2 Sample Street, Auckland 1010, New Zealand",
+        "name": "Work"
+      },
+      "type": "Feature"
+    }
+  ],
+  "type": "FeatureCollection"
+}

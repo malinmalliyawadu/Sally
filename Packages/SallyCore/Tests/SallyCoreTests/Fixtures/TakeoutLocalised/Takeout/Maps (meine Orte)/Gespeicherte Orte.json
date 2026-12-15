@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          176.1736,
+          -37.6316
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2023-03-03T03:03:03Z",
+        "google_maps_url": "http://maps.google.com/?cid=6041428048450172460",
+        "location": {
+          "address": "Mount Maunganui 3116, Neuseeland",
+          "country_code": "NZ",
+          "name": "Mauao"
+        }
+      },
+      "type": "Feature"
+    }
+  ]
+}

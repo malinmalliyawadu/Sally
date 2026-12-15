@@ -1,0 +1,1289 @@
+{
+ "source": "Sally App/Resources/places.json hours field, 2026-12-15",
+ "values": [
+  {
+   "value": "24/7",
+   "count": 758
+  },
+  {
+   "value": "Mo-Su 07:00-22:00",
+   "count": 103
+  },
+  {
+   "value": "Mo-Su 07:00-21:00",
+   "count": 77
+  },
+  {
+   "value": "Mo-Su 08:00-21:00",
+   "count": 18
+  },
+  {
+   "value": "Mo-Su 06:00-22:00",
+   "count": 14
+  },
+  {
+   "value": "Mo-Su 07:00-20:00",
+   "count": 14
+  },
+  {
+   "value": "Mo-Su 08:00-20:00",
+   "count": 14
+  },
+  {
+   "value": "Mo-Su 06:00-23:00",
+   "count": 13
+  },
+  {
+   "value": "Mo-Su 07:00-19:00",
+   "count": 13
+  },
+  {
+   "value": "07:00-21:00",
+   "count": 12
+  },
+  {
+   "value": "Mo-Su 08:00-22:00",
+   "count": 12
+  },
+  {
+   "value": "07:00-22:00",
+   "count": 11
+  },
+  {
+   "value": "Mo-Su 09:00-20:00",
+   "count": 11
+  },
+  {
+   "value": "Mo-Su 09:00-19:00",
+   "count": 8
+  },
+  {
+   "value": "Mo-Su 06:00-21:00",
+   "count": 7
+  },
+  {
+   "value": "Mo-Su 07:30-21:00",
+   "count": 7
+  },
+  {
+   "value": "06:00-22:00",
+   "count": 6
+  },
+  {
+   "value": "07:00-19:00",
+   "count": 6
+  },
+  {
+   "value": "Mo-Su 07:30-22:00",
+   "count": 6
+  },
+  {
+   "value": "Mo-Su 09:00-17:00",
+   "count": 6
+  },
+  {
+   "value": "Mo-Su 09:00-18:00",
+   "count": 6
+  },
+  {
+   "value": "Mo-Su 08:00-18:30",
+   "count": 5
+  },
+  {
+   "value": "Mo-Su 09:00-21:00",
+   "count": 5
+  },
+  {
+   "value": "Mo-Su,PH 07:00-22:00",
+   "count": 5
+  },
+  {
+   "value": "PH,Mo-Su 07:00-22:00",
+   "count": 5
+  },
+  {
+   "value": "08:00-20:00",
+   "count": 4
+  },
+  {
+   "value": "Mo-Su 06:00-00:00",
+   "count": 4
+  },
+  {
+   "value": "Mo-Su 06:00-24:00",
+   "count": 4
+  },
+  {
+   "value": "Mo-Su 07:00-23:00",
+   "count": 4
+  },
+  {
+   "value": "Mo-Su 07:30-20:00",
+   "count": 4
+  },
+  {
+   "value": "Mo-Su 08:00-18:00",
+   "count": 4
+  },
+  {
+   "value": "Mo-Su 08:00-19:00",
+   "count": 4
+  },
+  {
+   "value": "Mo-Su 08:30-19:00",
+   "count": 4
+  },
+  {
+   "value": "Mo-Su,PH 07:00-21:00",
+   "count": 4
+  },
+  {
+   "value": "07:30-21:00",
+   "count": 3
+  },
+  {
+   "value": "08:00-17:00",
+   "count": 3
+  },
+  {
+   "value": "08:00-19:00",
+   "count": 3
+  },
+  {
+   "value": "08:00-21:00",
+   "count": 3
+  },
+  {
+   "value": "09:00-19:00",
+   "count": 3
+  },
+  {
+   "value": "Mo-Sa 09:00-18:00; Su 09:00-17:00",
+   "count": 3
+  },
+  {
+   "value": "Mo-Su 06:00-20:00",
+   "count": 3
+  },
+  {
+   "value": "Mo-Su 07:00-18:00",
+   "count": 3
+  },
+  {
+   "value": "Mo-Su 08:00-20:30",
+   "count": 3
+  },
+  {
+   "value": "Mo-Su,PH 00:00+",
+   "count": 3
+  },
+  {
+   "value": "Mo-Su,PH 00:00-00:00",
+   "count": 3
+  },
+  {
+   "value": "Oct-Mar: 07:00-21:00; Apr-Sep: 07:00-19:00",
+   "count": 3
+  },
+  {
+   "value": "Su,Mo 08:30-19:00; Tu-Sa 08:30-21:00",
+   "count": 3
+  },
+  {
+   "value": "sunrise-sunset",
+   "count": 3
+  },
+  {
+   "value": "05:30-22:00",
+   "count": 2
+  },
+  {
+   "value": "07:30-20:00",
+   "count": 2
+  },
+  {
+   "value": "07:30-22:00",
+   "count": 2
+  },
+  {
+   "value": "08:00-18:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Fr 06:00-20:00; Sa,Su 07:00-20:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Fr 06:00-20:00; Sa-Su 07:00-20:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Fr 08:00-17:30; Sa 07:00-17:00; Su 07:00-16:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Fr 08:30-17:00; Sa 09:00-13:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 00:00-24:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 05:00-22:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 05:00-23:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 05:30-22:30",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 07:00-20:30",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 07:00-21:30",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 07:30-19:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 07:30-20:30",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 08:30-18:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 08:30-18:30",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 08:30-20:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 08:30-21:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su 09:30-18:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su,PH 08:00-21:00",
+   "count": 2
+  },
+  {
+   "value": "Mo-Su,PH 08:00-22:00",
+   "count": 2
+  },
+  {
+   "value": "Oct-Mar: Mo-Su,PH 07:00-21:00; Apr-Sep: Mo-Su,PH 07:00-19:00",
+   "count": 2
+  },
+  {
+   "value": "Oct-May",
+   "count": 2
+  },
+  {
+   "value": "PH,Mo-Su 00:00-24:00",
+   "count": 2
+  },
+  {
+   "value": "\"Winter 800-1700, Summer 600-2000\"",
+   "count": 1
+  },
+  {
+   "value": "\"during library hours\"",
+   "count": 1
+  },
+  {
+   "value": "\"during train times\"",
+   "count": 1
+  },
+  {
+   "value": "00:00-24:00",
+   "count": 1
+  },
+  {
+   "value": "06:00-00:00",
+   "count": 1
+  },
+  {
+   "value": "06:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "06:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "06:00-23:00",
+   "count": 1
+  },
+  {
+   "value": "06:30-20:00",
+   "count": 1
+  },
+  {
+   "value": "06:30-21:30",
+   "count": 1
+  },
+  {
+   "value": "06:45-20:00",
+   "count": 1
+  },
+  {
+   "value": "07:00+",
+   "count": 1
+  },
+  {
+   "value": "07:00- 21:00",
+   "count": 1
+  },
+  {
+   "value": "07:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "07:00-20:30",
+   "count": 1
+  },
+  {
+   "value": "07:00-23:00",
+   "count": 1
+  },
+  {
+   "value": "07:15-21:30",
+   "count": 1
+  },
+  {
+   "value": "07:15-22:00",
+   "count": 1
+  },
+  {
+   "value": "07:30-19:00",
+   "count": 1
+  },
+  {
+   "value": "07:30-19:30",
+   "count": 1
+  },
+  {
+   "value": "08:00-17:00; Sep-Apr 07:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "08:00-17:30",
+   "count": 1
+  },
+  {
+   "value": "08:00-20:00; PH off",
+   "count": 1
+  },
+  {
+   "value": "08:00-20:30",
+   "count": 1
+  },
+  {
+   "value": "08:30-19:00",
+   "count": 1
+  },
+  {
+   "value": "08:30-21:00",
+   "count": 1
+  },
+  {
+   "value": "08:30-21:30",
+   "count": 1
+  },
+  {
+   "value": "09:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "09:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "09:30-19:30",
+   "count": 1
+  },
+  {
+   "value": "10:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "10:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "10:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "24/7; PH open",
+   "count": 1
+  },
+  {
+   "value": "Apr-Sep 08:00-18:00; Oct-Mar 07:30-21:30",
+   "count": 1
+  },
+  {
+   "value": "Apr-Sep 08:00-18:00; Oct-Mar 08:00-21:30",
+   "count": 1
+  },
+  {
+   "value": "Fr-We 07:00-19:00; Th 07:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo, Th 09:00-19:00; Tu-We, Fr-Sa 09:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo, Tu, Th 08:30-18:00; We 08:30-18:30; Fr 08:30-19:00; Sa 09:00-19:00; Su 09:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo,Tu,Su 10:00-21:00; We 10:00-21:30; Th-Sa 10:00-22:30",
+   "count": 1
+  },
+  {
+   "value": "Mo,Tu,Th,Fr 06:00-18:00; We 06:00-19:00; Sa,Su 07:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo,Tu,We,Fr,Sa,Su 08:00-21:00; Th 08:00-22:00; Dec 17-21 08:00-22:00; Dec 22-23 08:00-23:00; Dec 24 07:00-21:00; Dec 25 off; Dec 26 08:00-21:00; Jan 2 08:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 04:30-20:00; Sa 05:30-19:30; Su 06:30-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 05:00-11:00 open \"store\"; Sa,Su 06:00-11:00 open \"store\" || 24/7 open \"pump\"",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 05:00-18:30; Sa,Su 05:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 05:00-23:59; Sa 06:00-23:59; Su 06:00-23:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 05:00-24:00; Sa 06:00-24:00; Su 07:00-23:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-17:00; Sa,Su 08:00-16:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-18:00; Sa,Su,PH 08:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-19:00; Sa-Su 07:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-19:30; Sa,Su 07:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-20:00; PH,Sa,Su 07:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-20:00; Sa,Su 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-21:00; We 06:00-22:00; Sa,Su 07:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-22:00; Sa 06:30-21:00; Su 07:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-22:00; Sa 06:30-21:30; Su 07:00-21:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-22:00; Sa 07:00-22:00; Su 07:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-22:00; Sa,Su,PH 07:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:00-23:00; Sa 07:00-23:00; Su 07:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:30-17:30; Sa 07:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:30-18:30; Sa,Su 08:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:30-19:00; Sa,Su 07:30-19:00; PH 07:30-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:30-19:30; Sa,Su,PH 07:00-19:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:30-20:00; Sa,Su 07:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:30-20:00; Sa-Su 07:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 06:30-20:30; Sa,Su 07:30-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-18:00; Sa-Su 08:00-17:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-18:30; Sa,Su 08:00-18:30; PH 08:30-18:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-19:00; Sa 08:00-18:30; Su 08:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-19:00; Sa 09:00-19:00; Su 09:30-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-19:00; Sa,Su 08:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-19:00; Sa,Su 08:30-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-19:00; Sa-Su 08:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-20:00; Sa 07:00-19:00; Su 08:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-20:00; Sa 08:00-20:00; Su 08:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-20:00; Sa,Su 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-20:00; Sa-Su 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-21:00; Sa,Su 07:00-21:00; PH 10:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:00-22:00; Sa-Su 08:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:30-19:30; Sa-Su 08:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:30-20:00; Sa,Su 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 07:30-21:00; Sa,Su 08:30-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-17:30; Sa 08:00-17:00; Su 08:30-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-17:30; Sa 09:00-13:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-18:30; Sa 08:00-18:00; Su 08:30-18:00; PH 09:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-18:30; Sa-Su 09:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-19:00, Sa-Su 09:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-19:00; Sa 09:00-18:00; Su 09:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-19:00; Sa 09:00-18:00; Su 10:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-19:00; Sa-Su 08:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-21:00; Sa,Su 09:30-20:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-21:00; Sa-Su 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:00-22:00; Sa-Su 00:00-24:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:30-17:00; Sa 09:00-15:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:30-17:30; Sa 08:00-14:00; Su off",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:30-17:30; Sa-Su 09:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 08:30-17:30; Sa-Su 09:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-14:00; Sa-Su 09:00-12:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-16:00; Sa 10:00-14:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-17:00; Sa 09:00-15:30; Su off",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-17:00; Sa 10:00-14:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-17:30, Sa 09:00-13:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-17:30; Sa 09:30-14:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-17:30; Sa 09:30-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-17:30; Sa-Su 09:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-17:30; Sa-Su 10:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-18:00; Sa 09:00-17:30; PH off",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-18:00; Sa-Su 09:00-17:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:00-19:00; Sa-Su 10:00-18:00; PH 12:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:30-16:30; Sa 09:00-14:00; Su off",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:30-17:00; Sa 10:00-16:00; Su 11:00-15:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:30-18:30; Sa,Su 09:30-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 09:30-19:00; Sa,Su 10:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 10:00-17:00; Sa 10:00-16:00; Su 11:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Fr 10:00-18:30; Sa,Su 10:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 05:30-09:00; Su 06:00-09:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 06:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 06:00-20:30; Su 06:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 06:00-21:00; Su 07:30-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 06:00-23:00; Su 06:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 06:30-18:00; Su 07:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 06:30-20:30; Su 07:00-20:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-18:00; Su 08:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-18:30, Su 08:00-18:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-19:00; Su 08:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-19:00; Su 08:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-20:00; Su 07:30-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-20:00; Su 08:00-19:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-20:00; Su,PH 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-21:00; Su 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:00-22:00, Su 07:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:30-19:00; PH 08:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 07:30-20:00; Su 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 08:00-18:00; Su 08:30-17:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 08:00-19:30; Su 08:30-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 08:00-21:00;Mo-Su,PH 07:00-21:00;PH open",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 08:30-17:30; Su 08:30-16:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:00-17:00; Su off",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:00-17:30; Su 10:00-14:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:00-18:00; Su 10:00-15:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:00-18:00; Su 10:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:00-18:00; Th,Fr 09:00-21:00; Su 10:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:00-19:00; Su 10:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:00-20:00; Su 10:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:00-21:00; Su 09:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 09:30-17:00; Su 10:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 10:00-18:00; Su 10:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Sa 10:00-18:00; Su 11:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 00:00-00:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 05:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 05:30-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 05:30-20:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 05:30-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 06:00-02:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 06:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 06:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 06:00-23:59",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 06:15-20:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 06:15-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 06:30-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 07:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 07:00-22:00; PH 08:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 07:30-21:00; PH 07:30-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 07:45-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 08:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 08:00-16:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 08:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 08:00-17:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 08:00-19:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 08:00-21:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 08:30-17:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 08:30-18:45",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 08:30-20:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:00-00:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:00-12:00,15:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:00-16:00; Dec 25 off",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:00-18:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:00-19:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:00-19:45",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:00-23:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:30-08:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 09:30-16:30; Dec 25 off",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 10:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 10:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 10:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 10:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 10:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 12:00-24:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 14:00-21:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 15:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su 17:00-09:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 06:00-18:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 06:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 06:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 07:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 07:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 07:30-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 08:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 08:30-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 09:00-17:00; Dec 25,Dec 26: off",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 09:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Su,PH 09:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Th 00:00-24:00; Fr 00:00-20:00; Sa 08:00-20:00; Su 08:00-24:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Th 05:30-22:00; Fr 05:30-24:00; Sa 00:00-24:00; Su 00:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Th 07:30-20:00; Fr-Sa 07:30-20:30; Su 07:30-20:00; PH 08:30-19:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-Th 08:00-18:00; Fr 08:00-21:00; Sa-Su 09:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Th 08:30-19:00; Fr-Su 08:30-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Th, Su 08:00-19:00; Fr, Sa 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Th,Sa 08:00-21:00; Fr,Su off",
+   "count": 1
+  },
+  {
+   "value": "Mo-Th,Sa,Su 07:00-18:30; Fr 07:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-Th,Su 07:30-20:30; Fr,Sa 07:30-20:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-We, Fr 08:00-17:30; Th 08:00-18:30; Sa-Su 09:00-16:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-We, Fr 09:00-17:30; Th 09:00-19:00; Sa 09:00-17:00; Su 10:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-We, Fr, Sa 09:00-18:00; Fr 09:00-18:30; Su 10:00-17:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-We, Fr-Sa 09:00-18:00; Th 09:00-21:00; Su 10:00-17:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-We, Su 08:30-19:00; Th-Sa 08:30-21:00",
+   "count": 1
+  },
+  {
+   "value": "Mo-We,Sa,Su 07:00-20:00; Th,Fr 07:00-20:30",
+   "count": 1
+  },
+  {
+   "value": "Mo-We,Sa,Su 09:00-19:00; Th,Fr 09:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Nov-Apr: Mo-Su,PH 11:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Oct 01-May 30: open; May 31-Sep 30: off",
+   "count": 1
+  },
+  {
+   "value": "Oct 24-Apr 30: Mo-Su 00:00-24:00",
+   "count": 1
+  },
+  {
+   "value": "Oct-Apr Mo-Su,PH 07:00-21:00; May-Sep Mo-Su,PH 07:00-19:30; Dec 25 off; Apr 25 13:00-21:00",
+   "count": 1
+  },
+  {
+   "value": "Oct-Mar 00:00-24:00",
+   "count": 1
+  },
+  {
+   "value": "Oct-Mar Mo-Su 07:00-21:00; Apr-Sep Mo-Su 07:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "PH,Mo-Su 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "PH,Mo-Su 10:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Sa 10:00-13:00",
+   "count": 1
+  },
+  {
+   "value": "Sa,Su,Mo 08:30-19:00; Tu-Fr 08:30-21:00",
+   "count": 1
+  },
+  {
+   "value": "Sa-Tu 06:00-22:00; We-Fr 06:00-23:00",
+   "count": 1
+  },
+  {
+   "value": "Sep Su[-1]-Apr Su[1] -1 day: 07:00-20:30; Apr Su[1]-Sep Su[-1] -1 day: 07:30-19:30",
+   "count": 1
+  },
+  {
+   "value": "Su,Mo 07:00-18:00; Tu-Sa 07:00-19:00",
+   "count": 1
+  },
+  {
+   "value": "Su-Fr",
+   "count": 1
+  },
+  {
+   "value": "Su-Fr 05:00-22:00; Sa 00:00-24:00",
+   "count": 1
+  },
+  {
+   "value": "Su-Sa 08:00-20:00",
+   "count": 1
+  },
+  {
+   "value": "Tu-Sa 09:00-19:00; Su,Mo 10:00-18:00",
+   "count": 1
+  },
+  {
+   "value": "Tu-Su 07:00-22:00;Mo 13:00-22:00",
+   "count": 1
+  },
+  {
+   "value": "Tu-Su 09:30-20:00",
+   "count": 1
+  },
+  {
+   "value": "We-Sa,Mo-Tu 10:00-18:30; Su 10:30-18:00",
+   "count": 1
+  },
+  {
+   "value": "closed",
+   "count": 1
+  },
+  {
+   "value": "open \"The grounds are open for camping from Labour Weekend (late October) through to the end of April.\"",
+   "count": 1
+  }
+ ]
+}

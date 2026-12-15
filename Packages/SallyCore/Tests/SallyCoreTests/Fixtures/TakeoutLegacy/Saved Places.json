@@ -1,0 +1,54 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          176.2497,
+          -38.1368
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "Google Maps URL": "http://maps.google.com/?cid=9876543210987654321",
+        "Location": {
+          "Address": "Tutanekai Street, Rotorua 3010, New Zealand",
+          "Business Name": "Eat Streat",
+          "Country Code": "NZ",
+          "Geo Coordinates": {
+            "Latitude": "-38.1368",
+            "Longitude": "176.2497"
+          }
+        },
+        "Published": "2017-05-06T07:08:09Z",
+        "Title": "Eat Streat",
+        "Updated": "2018-01-02T03:04:05Z"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          0,
+          0
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "Google Maps URL": "http://maps.google.com/?cid=1111111111111111111",
+        "Location": {
+          "Address": "Napier 4110, New Zealand",
+          "Business Name": "Marine Parade",
+          "Geo Coordinates": {
+            "Latitude": -39.4928,
+            "Longitude": 176.912
+          }
+        },
+        "Published": "2016-04-05T06:07:08Z",
+        "Title": "Marine Parade",
+        "Updated": "2016-04-05T06:07:08Z"
+      },
+      "type": "Feature"
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          174.7817,
+          -41.2905
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2021-03-04T05:06:07Z",
+        "google_maps_url": "http://maps.google.com/?cid=7429311298513442391",
+        "location": {
+          "address": "55 Cable Street, Te Aro, Wellington 6011, New Zealand",
+          "country_code": "NZ",
+          "name": "Te Papa Tongarewa"
+        }
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          175.7905,
+          -36.8277
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2019-11-12T01:02:03Z",
+        "google_maps_url": "http://maps.google.com/?cid=5720950479081195812",
+        "location": {
+          "address": "Hahei 3591, New Zealand",
+          "name": "Cathedral Cove"
+        }
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          0,
+          0
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2020-12-14T04:51:55Z",
+        "google_maps_url": "http://maps.google.com/?q=Lyall+Bay+Beach,+Wellington+6022,+New+Zealand&ftid=0x6d38af9e3b0ff69f:0x5b4c9b7a3fa705ed",
+        "Comment": "No location information is available for this saved place"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          0,
+          0
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2020-01-02T03:04:05Z",
+        "google_maps_url": "http://maps.google.com/?q=-45.874100,170.503600",
+        "Comment": "No location information is available for this saved place"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          0,
+          0
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2020-01-02T03:04:06Z",
+        "google_maps_url": "http://maps.google.com/?q&ftid=0x6d6ddbdcac96c92d:0x621667788d2ee062",
+        "Comment": "No location information is available for this saved place"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          0,
+          0
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2020-01-02T03:04:07Z",
+        "google_maps_url": "http://maps.google.com/?q=Whakatane+Heads+Lookout",
+        "Comment": "No location information is available for this saved place"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          0,
+          0
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2020-01-02T03:04:08Z",
+        "google_maps_url": "http://maps.google.com/",
+        "Comment": "No location information is available for this saved place"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          200.5,
+          95.25
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2020-01-02T03:04:09Z",
+        "google_maps_url": "http://maps.google.com/?cid=1234567890123",
+        "location": {
+          "address": "Ōtorohanga, New Zealand",
+          "country_code": "NZ",
+          "name": "Kiwi House"
+        }
+      },
+      "type": "Feature"
+    }
+  ]
+}

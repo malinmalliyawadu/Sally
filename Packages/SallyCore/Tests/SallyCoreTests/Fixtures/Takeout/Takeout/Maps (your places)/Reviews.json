@@ -1,0 +1,26 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          174.7762,
+          -41.2865
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "date": "2022-02-02T02:02:02Z",
+        "five_star_rating_published": 5,
+        "google_maps_url": "http://maps.google.com/?cid=111222333444555666",
+        "location": {
+          "address": "1 Example Street, Wellington, New Zealand",
+          "country_code": "NZ",
+          "name": "Example Cafe"
+        },
+        "review_text_published": "Great flat white."
+      },
+      "type": "Feature"
+    }
+  ]
+}
