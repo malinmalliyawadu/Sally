@@ -311,9 +311,20 @@ final class UserStore {
     /// Bumped on every write, so views reading through this API refresh.
     private(set) var revision = 0
 
-    init(inMemory: Bool = false) {
-        let schema = Schema([SavedPlace.self, SavedPin.self, DieselPriceLog.self, FillUp.self])
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
+    /// Every model in the store. Adding a model is a lightweight migration that SwiftData
+    /// does on open (`TripStoreMigrationTests` opens a store made before the trip log).
+    static let models: [any PersistentModel.Type] = [
+        SavedPlace.self, SavedPin.self, DieselPriceLog.self, FillUp.self, TripVisit.self, TripStay.self,
+    ]
+
+    /// `url` is for tests; the app uses the default store.
+    init(inMemory: Bool = false, url: URL? = nil) {
+        let schema = Schema(Self.models)
+        let configuration = if let url {
+            ModelConfiguration(schema: schema, url: url)
+        } else {
+            ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
+        }
         do {
             container = try ModelContainer(for: schema, configurations: configuration)
         } catch {

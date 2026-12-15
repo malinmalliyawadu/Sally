@@ -115,7 +115,7 @@ nonisolated enum CategoryListing {
         }
     }
 
-    /// The distance a place is ordered by, the same rules as the Now board's answers:
+    /// The distance a place is ordered by, the same rules as the answers on Today and in Search:
     /// - Sleep: free camps first in Sally's order; nearest first otherwise, with places that
     ///   are not campgrounds (a paid car park, a motel) still behind proper camps.
     /// - Diesel: discount brands first in Sally's order.

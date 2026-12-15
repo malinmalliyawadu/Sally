@@ -73,14 +73,14 @@ struct NumberKeypad: View {
         let action: () -> Void
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
             Button(action: action) {
                 label
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(key == .delete ? Color.clear : Color.surfaceRaised, in: shape)
+                    .background(key == .delete ? Color.clear : Color.panel, in: shape)
                     .overlay {
-                        if key != .delete { shape.strokeBorder(Color.hairline, lineWidth: 1) }
+                        if key != .delete { shape.strokeBorder(Color.rule, lineWidth: 1) }
                     }
                     .contentShape(shape)
             }
@@ -93,8 +93,8 @@ struct NumberKeypad: View {
         @ViewBuilder
         private var label: some View {
             switch key {
-            case .digit(let d): Text("\(d)").signFont(.figure)
-            case .point: Text(".").signFont(.figure)
+            case .digit(let d): Text("\(d)").lettering(.figure)
+            case .point: Text(".").lettering(.figure)
             case .delete: Image(systemName: "delete.backward").font(.title3.weight(.semibold))
             }
         }
@@ -112,9 +112,9 @@ struct NumberKeypad: View {
 #Preview("Keypad") {
     @Previewable @State var text = "189.9"
     VStack {
-        Text(text.isEmpty ? "0" : text).signFont(.display)
+        Text(text.isEmpty ? "0" : text).lettering(.display)
         NumberKeypad(text: $text)
     }
     .padding()
-    .background(Color.surface)
+    .background(Color.ground)
 }

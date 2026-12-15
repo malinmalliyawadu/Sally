@@ -74,6 +74,15 @@ struct TownGazetteerTests {
         }
     }
 
+    @Test func `a town is known by its exact name, macrons and case aside`() {
+        #expect(Self.searchable.hasTown(named: "Taupō"))
+        #expect(Self.searchable.hasTown(named: "TAUPO"))
+        #expect(Self.searchable.hasTown(named: "otaki beach"))
+        #expect(!Self.searchable.hasTown(named: "Taup"))
+        #expect(!Self.searchable.hasTown(named: "Lake Taupō"))
+        #expect(!TownGazetteer.empty.hasTown(named: "Taupō"))
+    }
+
     @Test func `empty gazetteer`() {
         #expect(TownGazetteer.empty.nearest(to: Coordinate(lat: -41, lon: 174)) == nil)
         #expect(TownGazetteer.empty.search("a").isEmpty)

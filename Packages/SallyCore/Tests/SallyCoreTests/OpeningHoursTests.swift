@@ -265,6 +265,17 @@ struct OpeningHoursStatusTests {
         #expect(makePlace("x", .toilet, lat: -41, lon: 174).openStatus(at: date) == .unknown)
         #expect(shop.openingHours?.isRecognized == true)
     }
+
+    @Test func `a camp's office hours never close the camp, but a closed season does`() {
+        let office = makePlace("c", .camp, lat: -43.86, lon: 169.05, hours: "Mo-Su 08:00-20:00")
+        #expect(office.usableStatus(at: nz(2026, 12, 15, 21)) == .unknown)
+        #expect(office.usableStatus(at: nz(2026, 12, 15, 12)) == .unknown)
+        let weekdays = makePlace("w", .camp, lat: -43.86, lon: 169.05, hours: "Mo-Fr 09:00-17:00")
+        #expect(weekdays.usableStatus(at: nz(2026, 12, 18, 18)) == .unknown) // Friday evening
+        let season = makePlace("s", .camp, lat: -43.86, lon: 169.05, hours: "Oct 01-May 30: open; May 31-Sep 30: off")
+        #expect(season.usableStatus(at: nz(2026, 12, 15, 21)) == .unknown)
+        #expect(season.usableStatus(at: nz(2026, 7, 1, 12)).isOpen == false)
+    }
 }
 
 @Suite("Opening hours on real NZ data")

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A flat card on the quiet surface: raised fill, one hairline border, no shadow, no blur.
+/// A flat card on the quiet surface: raised fill, one rule border, no shadow, no blur.
 ///
 /// ```swift
 /// Card { PlaceRow(...); CardDivider(); PlaceRow(...) }
@@ -17,26 +17,26 @@ struct Card<Content: View>: View {
         }
         .padding(padding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surfaceRaised, in: shape)
+        .background(Color.panel, in: shape)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.hairline, lineWidth: 1))
+        .overlay(shape.strokeBorder(Color.rule, lineWidth: 1))
     }
 }
 
-/// Hairline between rows in a `Card`, inset to line up with the row text after the tile.
+/// Rule between rows in a `Card`, inset to line up with the row text after the tile.
 struct CardDivider: View {
     /// Leading inset. The default lines up with `PlaceRow` text.
-    var inset: CGFloat = Space.md + 32 + Space.sm
+    var inset: CGFloat = Space.md + PlaceTile.rowSide + Space.sm
 
     var body: some View {
         Rectangle()
-            .fill(Color.hairline)
+            .fill(Color.rule)
             .frame(height: 1)
             .padding(.leading, inset)
     }
 }
 
-/// A section title in sign type with an optional trailing action, for example "See all".
+/// A section title in Gabarito with an optional trailing action, for example "See all".
 ///
 /// ```swift
 /// SectionHeader("More gyms", action: ("See all", { tab = .shower }))
@@ -85,13 +85,13 @@ struct SectionHeader: View {
     private var titles: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .signFont(.heading)
-                .foregroundStyle(Color.ink)
+                .lettering(.heading)
+                .foregroundStyle(Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -101,14 +101,14 @@ struct SectionHeader: View {
         if let count {
             Text(count.formatted())
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
                 .accessibilityLabel("\(count) \(count == 1 ? "place" : "places")")
         }
         if let actionTitle, let action {
             Button(actionTitle, action: action)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.ink)
+                .foregroundStyle(Color.textPrimary)
                 .frame(minHeight: HitTarget.minimum)
                 .contentShape(.rect)
                 .buttonStyle(.pressable)
@@ -116,7 +116,7 @@ struct SectionHeader: View {
     }
 }
 
-/// A selectable chip: icon plus words in a hairline capsule, with an optional quiet count;
+/// A selectable chip: icon plus words in a rule capsule, with an optional quiet count;
 /// selected chips invert to ink. For filters ("Free", "Open now", "Want to go  1,102").
 ///
 /// ```swift
@@ -150,17 +150,17 @@ struct Chip: View {
                 Text(title)
                 if let count {
                     Text(count.formatted())
-                        .foregroundStyle(isSelected ? Color.surface.opacity(0.7) : Color.inkSecondary)
+                        .foregroundStyle(isSelected ? Color.ground.opacity(0.7) : Color.textSecondary)
                         .monospacedDigit()
                 }
             }
             .font(.subheadline.weight(.semibold))
             .lineLimit(1)
-            .foregroundStyle(isSelected ? Color.surface : Color.ink)
+            .foregroundStyle(isSelected ? Color.ground : Color.textPrimary)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
-            .background(isSelected ? Color.ink : Color.surfaceRaised, in: .capsule)
-            .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Color.hairline, lineWidth: 1))
+            .background(isSelected ? Color.textPrimary : Color.panel, in: .capsule)
+            .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Color.rule, lineWidth: 1))
             .frame(minHeight: HitTarget.minimum)
             .contentShape(.rect)
             .animation(Motion.change, value: isSelected)
@@ -189,16 +189,16 @@ struct EmptyState: View {
         VStack(spacing: Space.sm) {
             Image(systemName: symbol)
                 .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .padding(.bottom, Space.xxs)
                 .accessibilityHidden(true)
             Text(title)
-                .signFont(.heading)
-                .foregroundStyle(Color.ink)
+                .lettering(.heading)
+                .foregroundStyle(Color.textPrimary)
                 .multilineTextAlignment(.center)
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {
                 InkButton(actionTitle, isWide: false, action: action)
@@ -226,38 +226,38 @@ struct LinkCard: View {
         HStack(spacing: Space.sm) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                 if let detail {
                     Text(detail)
                         .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, Space.md)
         .padding(.vertical, Space.sm)
         .frame(minHeight: HitTarget.minimum)
-        .background(Color.surfaceRaised, in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Color.hairline, lineWidth: 1))
+        .background(Color.panel, in: .rect(cornerRadius: Radius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Color.rule, lineWidth: 1))
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 }
 
 /// The pinned bottom area for a screen's primary action (Directions, Choose files, Import):
-/// solid surface with a hairline, so content scrolls cleanly beneath it.
+/// solid surface with a rule, so content scrolls cleanly beneath it.
 ///
 /// ```swift
 /// .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar { GoButton(placeName: name) { ... } } }
@@ -272,14 +272,14 @@ struct BottomBar<Content: View>: View {
         .padding(.horizontal, Space.screen)
         .padding(.top, Space.sm)
         .padding(.bottom, Space.xs)
-        .background(Color.surface)
+        .background(Color.ground)
         .overlay(alignment: .top) {
-            Rectangle().fill(Color.hairline).frame(height: 1)
+            Rectangle().fill(Color.rule).frame(height: 1)
         }
     }
 }
 
-/// A screen title in sign type with where Sally is measuring from underneath ("Near Taupō",
+/// A screen title in Gabarito with where Sally is measuring from underneath ("Near Taupō",
 /// "Around Tauranga"). Pass extra lines, such as how a list is ordered, in `accessory`.
 struct ScreenTitle<Accessory: View>: View {
     let title: String
@@ -293,14 +293,14 @@ struct ScreenTitle<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             Text(title)
-                .signFont(.title)
-                .foregroundStyle(Color.ink)
+                .lettering(.title)
+                .foregroundStyle(Color.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             accessory()
             OriginLabel()
         }
-        .signTypeLimit()
+        .artTypeLimit()
     }
 }
 
@@ -320,7 +320,7 @@ struct OriginLabel: View {
             Label(text, systemImage: model.isPlanningAhead ? "mappin.and.ellipse" : "location.fill")
                 .labelStyle(TightLabelStyle())
                 .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 
@@ -346,7 +346,7 @@ struct TightLabelStyle: LabelStyle {
         VStack(alignment: .leading, spacing: 16) {
             SectionHeader("More gyms", actionTitle: "See all") {}
             Card(padding: Space.md) {
-                Text("Card content").foregroundStyle(Color.ink)
+                Text("Card content").foregroundStyle(Color.textPrimary)
             }
             HStack {
                 Chip("Open now", systemImage: "clock", isSelected: true) {}
@@ -361,7 +361,7 @@ struct TightLabelStyle: LabelStyle {
         }
         .padding()
     }
-    .background(Color.surface)
+    .background(Color.ground)
 }
 
 /// A row of filter chips. It scrolls sideways at ordinary sizes; at accessibility sizes,

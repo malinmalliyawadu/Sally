@@ -2,9 +2,10 @@ import SallyCore
 import SwiftUI
 
 extension View {
-    /// DEBUG launch arguments for screens and data the detail and diesel work needs:
-    /// `-sallySeedDiesel`, `-sallySeedPins` and `-sallyPin <key>` (see `LaunchOptions`).
-    /// Does nothing in release builds. Apply once, on the root view.
+    /// DEBUG launch arguments that open a screen or seed data (see `LaunchOptions`):
+    /// `-sallyPlace`, `-sallyDiscoverPlace`, `-sallyPin`, `-sallyScreen <settings|towns|saved|import>`,
+    /// `-sallyImport`, `-sallyDiscoverKind`, `-sallySeedDiesel`, `-sallySeedPins` and
+    /// `-sallySeedDiscoverPins`. Does nothing in release builds. Apply once, on the root view.
     func debugLaunchScreens() -> some View {
         #if DEBUG
         modifier(DebugLaunchScreens())
@@ -18,11 +19,26 @@ extension View {
 private struct DebugLaunchScreens: ViewModifier {
     @Environment(UserStore.self) private var store
     @Environment(AppModel.self) private var model
-    @State private var pin: PinRoute?
+    @State private var cover: Cover?
     @State private var applied = false
 
-    struct PinRoute: Identifiable {
-        let id: String
+    /// A screen opened over the tabs, the way the app itself presents it.
+    enum Cover: Identifiable {
+        case place(Place)
+        case pin(String)
+        case settings
+        case towns
+        case importGoogleMaps
+
+        var id: String {
+            switch self {
+            case .place(let place): "place:\(place.id)"
+            case .pin(let key): "pin:\(key)"
+            case .settings: "settings"
+            case .towns: "towns"
+            case .importGoogleMaps: "import"
+            }
+        }
     }
 
     func body(content: Content) -> some View {
@@ -30,21 +46,62 @@ private struct DebugLaunchScreens: ViewModifier {
             .task(id: model.dataState) {
                 guard !applied, model.dataState == .ready else { return }
                 applied = true
-                let options = LaunchOptions.current
-                if options.seedDiesel { DebugSeed.diesel(in: store) }
-                if options.seedPins { DebugSeed.pins(in: store) }
-                if let key = options.pinKey { pin = PinRoute(id: key) }
+                apply(LaunchOptions.current)
             }
-            .fullScreenCover(item: $pin) { route in
-                NavigationStack {
-                    PinDetailView(key: route.id)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { pin = nil }
+            .onChange(of: model.tabRequest) {
+                // "See them" after an import, or planning around a town: the cover makes way.
+                cover = nil
+            }
+            .sheet(item: $cover) { cover in
+                switch cover {
+                case .settings:
+                    SettingsView()
+                case .towns:
+                    TownPicker()
+                default:
+                    NavigationStack {
+                        screen(cover)
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("Done") { self.cover = nil }
+                                }
                             }
-                        }
+                    }
                 }
             }
+    }
+
+    @ViewBuilder
+    private func screen(_ cover: Cover) -> some View {
+        switch cover {
+        case .place(let place): PlaceDestination(place: place)
+        case .pin(let key): PinDetailView(key: key)
+        case .importGoogleMaps: GoogleMapsImportView()
+        case .settings, .towns: EmptyView()
+        }
+    }
+
+    private func apply(_ options: LaunchOptions) {
+        if options.seedDiesel { DebugSeed.diesel(in: store) }
+        if options.seedPins { DebugSeed.pins(in: store) }
+        if DiscoverLaunch.current.seedPins { DiscoverDebugSeed.pins(in: store) }
+        if let kind = DiscoverLaunch.current.kind {
+            model.show(.search, route: .discover(kind))
+        }
+        if let id = options.placeID ?? options.discoverPlaceID, let place = model.place(id: id) {
+            model.introPlayed = true
+            cover = .place(place)
+        } else if let key = options.pinKey {
+            cover = .pin(key)
+        } else if options.openImport {
+            cover = .importGoogleMaps
+        }
+        switch options.screen {
+        case .settings: cover = .settings
+        case .towns: cover = .towns
+        case .saved: model.show(.search, route: .saved)
+        case nil: break
+        }
     }
 }
 

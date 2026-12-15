@@ -1,16 +1,18 @@
 import SallyCore
 import SwiftUI
-import UIKit
 
-/// Detail for any place in the dataset, shared by every tab and reached by a zoom transition.
-/// It reads like standing in front of the place's sign: the green board with its name and
-/// distance, the status set large, quiet actions, then what the data knows, grouped by what
-/// the place is for. Directions is the one green control, pinned to the bottom.
+/// The detail for any place in the dataset, from every tab: a camp, a gym, a waterfall, a
+/// diesel station. One anatomy (`DetailScaffold`), filled with what the data knows:
 ///
-/// - Camps: the "Check the signs on site" advisory where it applies, type, cost, stay,
-///   vehicle rule, booking, sites, and when it gets dark there.
-/// - Fuel: diesel yes, no or not known, brand tier, unmanned, and the logged-price block.
-/// - Gyms: member access (24 hours) with the staffed hours as the week.
+/// 1. The art: the place's photo, or its own poster in the light right now.
+/// 2. Can he use it right now: how far and how long a drive, then the status in big plain
+///    words, the access plates, and on freedom camps "Check the signs on site".
+/// 3. Directions, the one flame button, pinned at the bottom.
+/// 4. Quiet actions: Save, Call, Website, Share, Read more.
+/// 5. The facts that exist: a walk's or a camp's figures, the station and Malin's logged
+///    prices, hours for the week, what is there, the light, his note, the source.
+/// 6. Nearby: what to see near a camp, where to sleep near anything else, measured from the
+///    place itself. Rows push this same detail.
 struct PlaceDetailView: View {
     let place: Place
 
@@ -19,9 +21,10 @@ struct PlaceDetailView: View {
     @Environment(UserStore.self) private var store
     @Environment(\.openURL) private var openURL
     @State private var sheet: DetailSheet?
-    @State private var copied = false
     @State private var undoPrice: DieselPriceSnapshot?
+    @State private var pushed: Place?
     @State private var appliedLaunch = false
+    @State private var now = AppClock.now
 
     enum DetailSheet: String, Identifiable {
         case logPrice
@@ -30,35 +33,24 @@ struct PlaceDetailView: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { _ in
-            let now = AppClock.now
-            ScrollViewReader { proxy in
-                ScrollView {
-                    content(now: now)
-                        .padding(.horizontal, Space.screen)
-                        .padding(.top, Space.xs)
-                        .padding(.bottom, Space.lg)
-                }
-                .scrollIndicators(.hidden)
-                .scrollEdgeBacking()
-                .onAppear { applyLaunchOptions(proxy) }
-            }
-        }
-        .background(Color.surface)
-        .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        let origin = model.origin
+        DetailScaffold(
+            name: place.name, kindLine: kindLine, art: .forPlace(place), distance: distance(from: origin),
+            now: now, scrollTo: launchScrollTarget
+        ) {
+            content(now: now, origin: origin)
+        } bottom: {
             VStack(spacing: 0) {
                 UndoBar(message: undoPrice == nil ? nil : "Price deleted") {
                     if let undoPrice { store.restoreDieselPrice(undoPrice) }
                     withAnimation(Motion.change) { undoPrice = nil }
                 }
-                GoButton(placeName: place.name) { Directions.open(place) }
-                    .padding(.horizontal, Space.screen)
-                    .padding(.top, Space.xs)
-                    .padding(.bottom, Space.xs)
-                    .background(Color.surface)
+                BottomBar {
+                    GoButton(placeName: place.name) { Directions.open(place) }
+                }
             }
         }
+        .navigationDestination(item: $pushed) { PlaceDestination(place: $0) }
         .task(id: undoPrice) {
             guard undoPrice != nil else { return }
             try? await Task.sleep(for: .seconds(6))
@@ -71,58 +63,113 @@ struct PlaceDetailView: View {
             case .fillUp: FillUpForm(mode: .new(placeID: place.id))
             }
         }
+        .onAppear(perform: applyLaunchSheet)
+        .task {
+            // Open-now status and the light move with the clock: look again every half minute.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                now = AppClock.now
+            }
+        }
     }
 
     // MARK: Layout
 
-    @ViewBuilder
-    private func content(now: Date) -> some View {
-        let meters = model.origin.map { Geo.distance($0, place.coordinate) }
-        VStack(alignment: .leading, spacing: Space.lg) {
-            VStack(alignment: .leading, spacing: Space.sm) {
-                header(meters: meters)
-                status(now: now)
+    private func content(now: Date, origin: Coordinate?) -> some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            if hasUsableNow(now: now) { usableNow(now: now) }
+            DetailActions(place: place)
+            if let summary = place.sight?.summary {
+                Text(summary)
+                    .font(.body)
+                    .foregroundStyle(Color.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, Space.xxs)
             }
-            actions
             if store.isSaved(place.id) {
                 NoteCard(initial: store.savedPlace(place.id)?.note) { store.setNote($0, for: place.id) }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(.opacity)
             }
-            if place.kind == .camp { campSection(now: now).id(DetailAnchor.camp) }
-            if place.kind == .fuel { fuelSection(now: now).id(DetailAnchor.fuel) }
-            hoursSection(now: now).id(DetailAnchor.hours)
+            if let walk = place.sight?.walk {
+                DetailSection(title: walk.type == .greatWalk ? "The Great Walk" : "The walk") {
+                    FactsBlock(facts: WalkFigures.facts(walk), footnote: WalkFigures.footnote(walk))
+                }
+                .id(DetailAnchor.walk.rawValue)
+            }
+            if place.kind == .camp { campSection(now: now).id(DetailAnchor.camp.rawValue) }
+            if place.kind == .fuel { fuelSection(now: now).id(DetailAnchor.fuel.rawValue) }
+            hoursSection(now: now).id(DetailAnchor.hours.rawValue)
             if !place.facilities.isEmpty {
-                DetailSection(title: "Facilities") { FacilitiesGrid(facilities: place.facilities) }
-                    .id(DetailAnchor.facilities)
+                DetailSection(title: "What is there") { FacilitiesGrid(facilities: place.facilities) }
+                    .id(DetailAnchor.facilities.rawValue)
             }
-            aboutSection.id(DetailAnchor.contact)
-            footer.id(DetailAnchor.footer)
+            lightSection(now: now, origin: origin)
+            aboutSection.id(DetailAnchor.contact.rawValue)
+            nearby(now: now).id(DetailAnchor.nearby.rawValue)
+            DetailSourceLine(lines: sourceLines).id(DetailAnchor.footer.rawValue)
         }
         .animation(Motion.change, value: store.isSaved(place.id))
     }
 
-    private func header(meters: Double?) -> some View {
-        SignBoard(items: [place]) { place in
-            SignBoardRow(symbol: place.symbolName, label: boardLabel, name: place.name, meters: meters) {
-                if let meters {
-                    let drive = eta.driveTime(to: PlaceHit(place: place, distanceMeters: meters), from: model.origin)
-                    Label(drive.label, systemImage: "car.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.signGreenLegendSecondary)
-                        .labelStyle(TightLabelStyle())
-                        .padding(.top, 3)
-                }
+    /// "Waterfall, Taupō", "DOC campsite, Tongariro", "Snap Fitness": what it is and where,
+    /// leaving out what the name already says.
+    private var kindLine: String? {
+        let what: String
+        if place.kind.isDiscovery {
+            what = place.discoveryLabel
+        } else if let camp = place.camp {
+            what = camp.displayName
+        } else if let brand = place.brand, !place.name.localizedCaseInsensitiveContains(brand) {
+            what = brand
+        } else {
+            what = place.kind.displayName
+        }
+        let whereabouts = [place.locality, place.region].compactMap { $0 }
+            .first { !$0.isEmpty && !place.name.localizedCaseInsensitiveContains($0) }
+        let line = Phrase.list([place.name.localizedCaseInsensitiveContains(what) ? nil : what, whereabouts])
+        return line.isEmpty ? nil : line
+    }
+
+    // MARK: Can I use it now
+
+    /// False when the data says nothing about using it now (most sights), so no empty block
+    /// sits under the art.
+    private func hasUsableNow(now: Date) -> Bool {
+        showsStatus(now: now) || !accessPlates.isEmpty || place.campAdvisory != nil
+    }
+
+    private func showsStatus(now: Date) -> Bool {
+        StatusPlate.kind(for: place.usableStatus(at: now), now: now) != .unknown || Self.expectsHours.contains(place.kind)
+    }
+
+    private func usableNow(now: Date) -> some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            status(now: now)
+            if let advisory = place.campAdvisory {
+                StatusBanner(
+                    kind: .caution(advisory),
+                    caption: "Freedom camping rules come from council bylaws and change. This is what \(place.source.dataName) data says, not a permit."
+                )
             }
         }
     }
 
-    // MARK: Status
+    private func distance(from origin: Coordinate?) -> DetailDistance? {
+        guard let origin else { return nil }
+        let meters = Geo.distance(origin, place.coordinate)
+        let drive = DetailDrive(
+            eta.driveTime(to: PlaceHit(place: place, distanceMeters: meters), from: origin),
+            estimate: DriveTime.estimate(from: origin, to: place.coordinate).minutes, isSight: place.kind.isDiscovery
+        )
+        return DetailDistance(meters: meters, drive: drive.label, driveSymbol: drive.symbol)
+    }
 
     @ViewBuilder
     private func status(now: Date) -> some View {
         let status = place.usableStatus(at: now)
         let kind = StatusPlate.kind(for: status, now: now)
-        if kind != .unknown || Self.expectsHours.contains(place.kind) {
+        if showsStatus(now: now) {
             StatusBanner(kind: kind, caption: statusCaption(status: status, now: now))
         }
         let plates = accessPlates
@@ -163,99 +210,34 @@ struct PlaceDetailView: View {
         return nil
     }
 
-    // MARK: Actions
-
-    private var actions: some View {
-        let saved = store.isSaved(place.id)
-        return HStack(spacing: Space.xs) {
-            ActionTile(saved ? "Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark", isOn: saved) {
-                Haptics.commit()
-                withAnimation(Motion.change) { _ = store.toggleSaved(place.id) }
-            }
-            if let phone = place.phone, let url = Self.telURL(phone) {
-                ActionTile("Call", systemImage: "phone.fill") { openURL(url) }
-                    .accessibilityHint(phone)
-            }
-            if let website = place.website, let url = URL(string: website) {
-                ActionTile("Website", systemImage: "safari.fill") { openURL(url) }
-                    .accessibilityHint(url.host() ?? website)
-            }
-            ActionTile(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                UIPasteboard.general.string = copyText
-                Haptics.commit()
-                withAnimation(Motion.change) { copied = true }
-                Task {
-                    try? await Task.sleep(for: .seconds(1.6))
-                    withAnimation(Motion.change) { copied = false }
-                }
-            }
-            .accessibilityLabel(copied ? "Copied" : copyTitle)
-        }
-    }
-
-    private var addressLine: String? {
-        let line = [place.address, place.locality].compactMap { $0 }.joined(separator: ", ")
-        return line.isEmpty ? nil : line
-    }
-
-    private var copyTitle: String { addressLine == nil ? "Copy position" : "Copy address" }
-
-    private var copyText: String {
-        addressLine ?? String(format: "%.5f, %.5f", place.lat, place.lon)
-    }
-
-    static func telURL(_ phone: String) -> URL? {
-        let digits = phone.filter { $0.isNumber || $0 == "+" }
-        return digits.isEmpty ? nil : URL(string: "tel:\(digits)")
-    }
-
     // MARK: Camp
 
-    @ViewBuilder
     private func campSection(now: Date) -> some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            if let advisory = place.campAdvisory {
-                CampAdvisoryCard(text: advisory, source: place.source.dataName)
-            }
-            DetailSection(title: "Staying here") {
-                FactList(facts: campFacts(now: now))
+            if let camp = place.camp {
+                DetailSection(title: "Staying here") {
+                    FactsBlock(facts: campDetailFacts(camp))
+                }
             }
         }
     }
 
-    private func campFacts(now: Date) -> [FactList.Fact] {
+    private func campDetailFacts(_ camp: CampInfo) -> DetailFacts {
+        var detail = CampFigures.facts(camp)
+        detail.rows += campFacts(camp)
+        return detail
+    }
+
+    private func campFacts(_ camp: CampInfo) -> [FactList.Fact] {
         var facts: [FactList.Fact] = []
-        let camp = place.camp
-        facts.append(.init(symbol: place.symbolName.replacingOccurrences(of: ".fill", with: ""), title: "Type", value: camp?.displayName ?? "Campsite"))
-        if let camp {
-            let cost = camp.costText.flatMap { $0.isEmpty ? nil : $0 } ?? (camp.fee == .unknown ? "Not known. Check on site." : camp.fee.displayName)
-            facts.append(.init(symbol: "dollarsign.circle", title: "Cost", value: cost))
-            if let nights = camp.maxStayNights {
-                facts.append(.init(symbol: "moon", title: "Maximum stay", value: nights == 1 ? "1 night" : "\(nights) nights"))
-            }
-            switch camp.selfContainedOnly {
-            case true?: facts.append(.init(symbol: "drop.triangle", title: "Vehicles", value: "Certified self-contained only"))
-            case false?: facts.append(.init(symbol: "drop.triangle", title: "Vehicles", value: "Self-containment not required"))
-            case nil: break
-            }
-            switch camp.bookingRequired {
-            case true?: facts.append(.init(symbol: "calendar", title: "Booking", value: "Book ahead"))
-            case false?: facts.append(.init(symbol: "calendar", title: "Booking", value: "No booking, first come first served"))
-            case nil: break
-            }
-            if camp.type == .doc, let category = camp.docCategory {
-                facts.append(.init(symbol: "leaf", title: "DOC category", value: "\(category) campsite"))
-            }
-            if let sites = camp.sites {
-                facts.append(.init(symbol: "square.grid.2x2", title: "Sites", value: sites == 1 ? "1 site" : "\(sites) sites"))
-            }
+        if let text = camp.costText?.trimmingCharacters(in: .whitespaces), !text.isEmpty, text != camp.costWord {
+            facts.append(.init(symbol: "dollarsign.circle", title: "Cost, as the source gives it", value: text))
         }
-        if let sun = Sun.times(on: now, at: place.coordinate) {
-            facts.append(.init(
-                symbol: "moon.stars",
-                title: "Tonight here",
-                value: "Dark at \(Format.time(sun.dusk)). Sunset \(Format.time(sun.sunset))"
-            ))
+        if camp.selfContainedOnly == false {
+            facts.append(.init(symbol: "drop.triangle", title: "Vehicles", value: "Self-containment not required"))
+        }
+        if camp.type == .doc, let category = camp.docCategory {
+            facts.append(.init(symbol: "leaf", title: "DOC category", value: "\(category) campsite"))
         }
         return facts
     }
@@ -263,11 +245,11 @@ struct PlaceDetailView: View {
     // MARK: Fuel
 
     private func fuelSection(now: Date) -> some View {
-        VStack(alignment: .leading, spacing: Space.lg) {
-            DetailSection(title: "Station") {
-                FactList(facts: fuelFacts)
+        VStack(alignment: .leading, spacing: Space.xl) {
+            DetailSection(title: "The station") {
+                FactsBlock(facts: FuelFigures.facts(place))
             }
-            DetailSection(title: "Price") {
+            DetailSection(title: "Your prices here") {
                 DieselPriceCard(
                     place: place, now: now,
                     onLogPrice: { sheet = .logPrice },
@@ -276,26 +258,6 @@ struct PlaceDetailView: View {
                 )
             }
         }
-    }
-
-    private var fuelFacts: [FactList.Fact] {
-        var facts: [FactList.Fact] = []
-        let diesel: String = switch place.fuel?.diesel {
-        case true?: "Yes, sells diesel"
-        case false?: "No diesel here"
-        case nil: "Not known. The map data does not say."
-        }
-        facts.append(.init(symbol: "fuelpump", title: "Diesel", value: diesel))
-        if let fuel = place.fuel {
-            let brand = place.brand.map { "\($0), " } ?? ""
-            facts.append(.init(symbol: "tag", title: "Brand", value: brand + fuel.tier.displayName.lowercased()))
-            switch fuel.unmanned {
-            case true?: facts.append(.init(symbol: "creditcard", title: "Paying", value: "Unmanned, pay at the pump"))
-            case false?: facts.append(.init(symbol: "storefront", title: "Paying", value: "Staffed, with a shop"))
-            case nil: break
-            }
-        }
-        return facts
     }
 
     // MARK: Hours
@@ -309,7 +271,9 @@ struct PlaceDetailView: View {
                 }
             }
         } else if let hours = place.hours {
-            DetailSection(title: "Hours") { HoursCard(raw: hours, now: now) }
+            DetailSection(title: place.kind == .camp ? "Office hours" : "Hours", subtitle: hoursNote) {
+                HoursCard(raw: hours, now: now)
+            }
         } else if Self.expectsHours.contains(place.kind) {
             DetailSection(title: "Hours") {
                 Card {
@@ -320,6 +284,21 @@ struct PlaceDetailView: View {
                     )
                 }
             }
+        }
+    }
+
+    private var hoursNote: String? {
+        if place.kind == .camp { return "As mapped. Call ahead if you will be late." }
+        return place.kind.isDiscovery ? "As mapped. Check before a long drive." : nil
+    }
+
+    // MARK: The light
+
+    @ViewBuilder
+    private func lightSection(now: Date, origin: Coordinate?) -> some View {
+        let facts = DetailLight.facts(for: place, now: now, origin: origin)
+        if !facts.isEmpty {
+            DetailSection(title: place.kind == .camp ? "Tonight here" : "The light") { FactList(facts: facts) }
         }
     }
 
@@ -335,68 +314,99 @@ struct PlaceDetailView: View {
 
     private var aboutFacts: [FactList.Fact] {
         var facts: [FactList.Fact] = []
-        if let addressLine { facts.append(.init(symbol: "mappin.and.ellipse", title: "Address", value: addressLine)) }
-        if let region = place.region, region != place.locality { facts.append(.init(symbol: "map", title: "Region", value: region)) }
+        if let height = place.sight?.heightMeters {
+            facts.append(.init(symbol: "arrow.down.to.line", title: "Height", value: "\(height) m drop"))
+        }
+        switch place.sight?.fee {
+        case .free?: facts.append(.init(symbol: "dollarsign.circle", title: "Entry", value: "Free"))
+        case .paid?: facts.append(.init(symbol: "dollarsign.circle", title: "Entry", value: "Paid"))
+        case .unknown?, nil: break
+        }
+        if let address = place.address, !address.isEmpty {
+            let line = Phrase.list([address, place.locality == address ? nil : place.locality])
+            facts.append(.init(symbol: "mappin.and.ellipse", title: "Address", value: line))
+            if let region = place.region, region != place.locality { facts.append(.init(symbol: "map", title: "Region", value: region)) }
+        } else {
+            let area = [place.locality, place.region].compactMap { $0 }.filter { !$0.isEmpty }
+                .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            if !area.isEmpty { facts.append(.init(symbol: "map", title: "Where", value: area.joined(separator: ", "))) }
+        }
         if let phone = place.phone { facts.append(.init(symbol: "phone", title: "Phone", value: phone)) }
         if let website = place.website, let host = URL(string: website)?.host() {
             facts.append(.init(symbol: "safari", title: "Website", value: host.replacingOccurrences(of: "www.", with: "")))
         }
-        if let note = place.note { facts.append(.init(symbol: "text.quote", title: "From the source", value: note)) }
+        if let note = place.note, note != place.sight?.summary {
+            facts.append(.init(symbol: "text.quote", title: "From the source", value: note))
+        }
+        if place.kind.isDiscovery || place.address == nil {
+            facts.append(.init(
+                symbol: "location",
+                title: place.kind == .walk ? "Track start, roughly" : "Position",
+                value: String(format: "%.5f, %.5f", place.lat, place.lon)
+            ))
+        }
         return facts
     }
 
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Source: \(place.source.attribution)")
-            if let date = dataDate {
-                Text("Data from \(date)")
-            }
+    // MARK: Nearby
+
+    @ViewBuilder
+    private func nearby(now: Date) -> some View {
+        let group = DetailNearby.group(for: place, catalog: model.catalog, profile: model.profile)
+        NearbySection(title: group.title, subtitle: "Measured from here", hits: group.hits, now: now) { pushed = $0 }
+    }
+
+    // MARK: Source
+
+    private var sourceLines: [String] {
+        var lines: [String] = []
+        switch place.source {
+        case .doc: lines.append("Details from the Department of Conservation, CC BY 4.0.")
+        case .osm: lines.append("Map data from OpenStreetMap contributors, ODbL.")
+        default: lines.append("Source: \(place.source.attribution).")
         }
-        .font(.footnote)
-        .foregroundStyle(Color.inkSecondary)
-        .padding(.horizontal, Space.xxs)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var dataDate: String? {
-        let raw = model.catalog.generated
-        guard !raw.isEmpty else { return nil }
-        let parser = DateFormatter()
-        parser.locale = Locale(identifier: "en_NZ")
-        parser.timeZone = Calendar.newZealand.timeZone
-        parser.dateFormat = "yyyy-MM-dd"
-        guard let date = parser.date(from: String(raw.prefix(10))) else { return raw }
-        return date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "en_NZ")))
-    }
-
-    /// The board's small label: what the place is, unless the name already says it.
-    private var boardLabel: String {
-        if let camp = place.camp { return camp.displayName }
-        if let brand = place.brand, !place.name.localizedCaseInsensitiveContains(brand) { return brand }
-        return place.kind.displayName
+        if let date = model.catalog.generatedDate { lines.append("Data from \(date).") }
+        if place.sight?.wikipediaURL != nil { lines.append("Read more opens the Wikipedia article.") }
+        return lines
     }
 
     // MARK: Launch options
 
-    private func applyLaunchOptions(_ proxy: ScrollViewProxy) {
+    private var launchScrollTarget: String? {
+        let options = LaunchOptions.current
+        guard options.placeID == place.id else { return nil }
+        return options.scrollTo.flatMap(DetailAnchor.init(rawValue:))?.rawValue
+    }
+
+    private func applyLaunchSheet() {
         guard !appliedLaunch else { return }
         appliedLaunch = true
         let options = LaunchOptions.current
-        guard options.placeID == place.id else { return }
-        if let raw = options.sheet { sheet = DetailSheet(rawValue: raw) }
-        if let anchor = options.scrollTo.flatMap(DetailAnchor.init(rawValue:)) {
-            Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                proxy.scrollTo(anchor, anchor: .top)
-            }
-        }
+        guard options.placeID == place.id, let raw = options.sheet else { return }
+        sheet = DetailSheet(rawValue: raw)
     }
 }
 
 /// Sections a launch argument can scroll the detail screen to (`-sallyScrollTo`).
 enum DetailAnchor: String {
-    case camp, fuel, hours, facilities, contact, footer
+    case walk, camp, fuel, hours, facilities, contact, nearby, footer
+}
+
+/// Where the data came from, quietly, at the foot of a detail.
+struct DetailSourceLine: View {
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(lines, id: \.self) { Text($0) }
+        }
+        .font(.footnote)
+        .foregroundStyle(Color.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, Space.xxs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
 }
 
 extension DataSource {
@@ -409,5 +419,18 @@ extension DataSource {
         case .cityfitness: "CityFitness"
         case .council: "council"
         }
+    }
+}
+
+extension PlaceCatalog {
+    /// The day the bundled data was built, "15 December 2026", or nil.
+    var generatedDate: String? {
+        guard !generated.isEmpty else { return nil }
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_NZ")
+        parser.timeZone = Calendar.newZealand.timeZone
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: String(generated.prefix(10))) else { return nil }
+        return date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "en_NZ")))
     }
 }

@@ -5,7 +5,7 @@ import SallyCore
 // built on top of them.
 
 nonisolated extension Essential {
-    /// Header for the next few answers below the board: "More gyms", "More camps".
+    /// Header for the next few answers below the lead panel: "More gyms", "More camps".
     var moreTitle: String {
         "More \(primaryKind.pluralName.lowercased())"
     }

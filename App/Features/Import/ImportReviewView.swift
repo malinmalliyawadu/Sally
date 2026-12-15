@@ -21,7 +21,7 @@ struct ImportReviewView: View {
                 Button(action: chooseAgain) {
                     Label("Choose other files", systemImage: "folder")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.ink)
+                        .foregroundStyle(Color.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: HitTarget.minimum)
                         .contentShape(.rect)
                 }
@@ -57,23 +57,21 @@ struct ImportReviewView: View {
 
     private func header(_ counts: ImportReview.Counts) -> some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
-            Text("Found in your export")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.inkSecondary)
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(counts.total.formatted())
-                    .signFont(.display)
-                    .foregroundStyle(Color.ink)
+                    .lettering(.display)
+                    .foregroundStyle(Color.textPrimary)
                     .contentTransition(.numericText(value: Double(counts.total)))
                     .animation(Motion.numeral, value: counts.total)
-                Text(counts.total == 1 ? "place" : "places")
-                    .signFont(.heading)
-                    .foregroundStyle(Color.inkSecondary)
+                Text(counts.total == 1 ? "place in your export" : "places in your export")
+                    .lettering(.heading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Color.textSecondary)
             }
             .accessibilityElement(children: .combine)
             Text(newLine(counts))
                 .font(.body)
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.numericText())
                 .animation(Motion.numeral, value: counts)
@@ -94,10 +92,10 @@ struct ImportReviewView: View {
         Card {
             HStack(spacing: 0) {
                 figure(counts.newZealand, "In New Zealand")
-                Rectangle().fill(Color.hairline).frame(width: 1).padding(.vertical, Space.sm)
+                Rectangle().fill(Color.rule).frame(width: 1).padding(.vertical, Space.sm)
                 figure(counts.elsewhere, "Overseas")
                 if counts.unplaced > 0 {
-                    Rectangle().fill(Color.hairline).frame(width: 1).padding(.vertical, Space.sm)
+                    Rectangle().fill(Color.rule).frame(width: 1).padding(.vertical, Space.sm)
                     figure(counts.unplaced, "Not placed")
                 }
             }
@@ -108,13 +106,13 @@ struct ImportReviewView: View {
     private func figure(_ value: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value.formatted())
-                .signFont(.figure)
-                .foregroundStyle(Color.ink)
+                .lettering(.figure)
+                .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText(value: Double(value)))
                 .animation(Motion.numeral, value: value)
             Text(label)
                 .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -157,12 +155,12 @@ struct ImportReviewView: View {
                     HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                         Image(systemName: note.symbol)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.inkSecondary)
+                            .foregroundStyle(Color.textSecondary)
                             .frame(width: 24)
                             .accessibilityHidden(true)
                         Text(note.text)
                             .font(.subheadline)
-                            .foregroundStyle(note.isQuiet ? Color.inkSecondary : Color.ink)
+                            .foregroundStyle(note.isQuiet ? Color.textSecondary : Color.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -186,15 +184,15 @@ private struct ListToggleRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(list.name)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.ink)
+                        .foregroundStyle(Color.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(list.count.formatted()) \(list.count == 1 ? "place" : "places")")
                         .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
         }
-        .tint(Color.ink)
+        .tint(Color.bush)
         .padding(.horizontal, Space.md)
         .padding(.vertical, Space.sm)
         .frame(minHeight: HitTarget.minimum)

@@ -2,29 +2,29 @@ import SallyCore
 import SwiftUI
 
 /// A small status plate: open, closes soon, closed, members only. Always an icon plus words,
-/// never colour alone. Yellow and red plates are real sign plates (flat sheeting, black or
-/// white legend); open and unknown are quiet text, so a screen of open places stays calm.
+/// never colour alone. Open is bush text, unknown is quiet text; anything to act on is a small
+/// solid plate, so a screen of open places stays calm.
 ///
 /// ```swift
 /// StatusPlate(status: place.openStatus(at: now), now: now)
 /// StatusPlate(.membersOnly)
-/// StatusPlate(status: status, now: now, context: .sign)   // on the green board
+/// StatusPlate(status: status, now: now, context: .ink)   // on an ink panel
 /// ```
 /// Changes crossfade.
 struct StatusPlate: View {
     enum Kind: Hashable {
-        /// Open with plenty of time, or always open. Quiet text.
+        /// Open with plenty of time, or always open. Bush text.
         case open(String)
-        /// Closes within the hour. Yellow plate.
+        /// Closes within the hour. Sunlight plate.
         case closesSoon(String)
-        /// Closed. Red plate.
+        /// Closed. Clay plate.
         case closed(String)
-        /// Members only. Yellow plate.
+        /// Members only. Sunlight plate.
         case membersOnly
-        /// Certified self-contained vehicles only. Yellow plate.
+        /// Certified self-contained vehicles only. Sunlight plate.
         case selfContainedOnly
         /// Something to check before relying on the place, in the data's words: "Truck stop,
-        /// check payment". Yellow plate.
+        /// check payment". Sunlight plate.
         case caution(String)
         /// Hours not in the data. Quiet text.
         case unknown
@@ -32,8 +32,12 @@ struct StatusPlate: View {
 
     /// Where the plate sits. Quiet kinds use the surface's secondary legend colour.
     enum Context {
+        /// `ground` and `panel`, which follow the colour scheme.
         case surface
-        case sign
+        /// A `keyInk` panel on art, in both schemes.
+        case ink
+        /// A `paper` panel on art, in both schemes.
+        case paper
     }
 
     let kind: Kind
@@ -45,7 +49,7 @@ struct StatusPlate: View {
     }
 
     /// Plate for an opening status. Wording is SallyCore's `Format.status`; the plate colour
-    /// follows `OpenStatus.tone(at:)` (yellow within `OpenStatus.closingSoonMinutes`).
+    /// follows `OpenStatus.tone(at:)` (a plate within `OpenStatus.closingSoonMinutes`).
     init(status: OpenStatus, now: Date, context: Context = .surface) {
         self.init(Self.kind(for: status, now: now), context: context)
     }
@@ -108,7 +112,7 @@ struct StatusPlate: View {
 
     private var symbol: String {
         switch kind {
-        case .open: "clock"
+        case .open: "checkmark.circle.fill"
         case .closesSoon: "clock.badge.exclamationmark.fill"
         case .closed: "xmark.octagon.fill"
         case .membersOnly: "person.crop.square.filled.and.at.rectangle"
@@ -120,17 +124,27 @@ struct StatusPlate: View {
 
     private var plateColor: Color {
         switch kind {
-        case .closed: .signRed
-        default: .signYellow
+        case .closed: .clay
+        default: .sunlight
         }
     }
 
     private var foreground: Color {
         switch kind {
-        case .closed: .signWhite
-        case .closesSoon, .membersOnly, .selfContainedOnly, .caution: .signBlack
-        case .open, .unknown:
-            context == .sign ? .signGreenLegendSecondary : .inkSecondary
+        case .closed: .paper
+        case .closesSoon, .membersOnly, .selfContainedOnly, .caution: .keyInk
+        case .open:
+            switch context {
+            case .surface: .textGood
+            case .ink: .bushOnInk
+            case .paper: .bush
+            }
+        case .unknown:
+            switch context {
+            case .surface: .textSecondary
+            case .ink: .paperDim
+            case .paper: .inkDim
+            }
         }
     }
 }
@@ -145,13 +159,13 @@ struct StatusPlate: View {
         StatusPlate(.membersOnly)
         StatusPlate(.selfContainedOnly)
         StatusPlate(.unknown)
-        StatusPlate(status: .alwaysOpen, now: now, context: .sign)
+        StatusPlate(status: .alwaysOpen, now: now, context: .ink)
             .padding(8)
-            .background(Color.signGreen)
+            .background(Color.keyInk)
     }
     .padding()
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color.surface)
+    .background(Color.ground)
 }
 
 extension StatusPlate.Kind {

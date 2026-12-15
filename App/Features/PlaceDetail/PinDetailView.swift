@@ -1,10 +1,9 @@
-import MapKit
 import SallyCore
 import SwiftUI
 
-/// Detail for one of Malin's own pins (imported from Google Maps or shared in): the sign with
-/// its name and distance, which of his Google lists it came from, his note, and the way back
-/// to Google Maps.
+/// The detail for one of Malin's own pins (imported from Google Maps or shared in), in the
+/// same anatomy as every place: its poster, how far, the way back to Google Maps, his note,
+/// the places to sleep near it, and Directions.
 ///
 /// A pin whose position was decoded from a Google link is only roughly placed (up to a few
 /// km off), so its distance reads "about" and its Directions open the original Google Maps
@@ -17,103 +16,101 @@ struct PinDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(UserStore.self) private var store
     @Environment(\.openURL) private var openURL
+    @State private var pushed: Place?
 
     var body: some View {
         Group {
             if let pin = store.pin(key: key) {
-                content(SavedItem(pin: pin), googleURL: pin.googleURL.flatMap(URL.init(string:)), pin: pin)
+                content(SavedItem(pin: pin), pin: pin, now: AppClock.now)
             } else {
                 EmptyState(symbol: "mappin.slash", title: "Pin removed", message: "This pin is no longer in your saved places.")
                     .frame(maxHeight: .infinity)
+                    .background(Color.ground)
             }
         }
-        .background(Color.surface)
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $pushed) { PlaceDestination(place: $0) }
     }
 
-    private func content(_ item: SavedItem, googleURL: URL?, pin: SavedPin) -> some View {
-        var meters: Double?
-        if let origin = model.origin, let coordinate = item.coordinate { meters = Geo.distance(origin, coordinate) }
-        return ScrollView {
-            VStack(alignment: .leading, spacing: Space.lg) {
-                VStack(alignment: .leading, spacing: Space.sm) {
-                    SignBoard(items: [item]) { item in
-                        SignBoardRow(symbol: item.symbol, label: boardLabel(item), name: item.name, meters: meters) {
-                            detailLine(item, meters: meters)
-                        }
-                    }
-                    if item.isApproximate || item.coordinate == nil {
-                        positionNote(item)
-                    }
-                }
-
-                if !item.listNames.isEmpty {
-                    DetailSection(title: "From your Google lists") {
-                        ListPlates(names: item.listNames)
-                    }
-                }
-
+    private func content(_ item: SavedItem, pin: SavedPin, now: Date) -> some View {
+        let art: DetailArt = item.coordinate.map { .poster(id: "pin:\(key)", coordinate: $0) } ?? .blank
+        let distance: DetailDistance? = if let origin = model.origin, let coordinate = item.coordinate {
+            DetailDistance(
+                meters: Geo.distance(origin, coordinate), isApproximate: item.isApproximate,
+                drive: DriveTime.estimate(from: origin, to: coordinate).label
+            )
+        } else {
+            nil
+        }
+        return DetailScaffold(name: item.name, kindLine: kindLine(item), art: art, distance: distance, now: now) {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                whereItIs(item)
+                actions(item)
                 NoteCard(initial: item.note) { store.setNote($0, forPin: key) }
-
-                if let googleURL {
-                    SecondaryButton("Open in Google Maps", systemImage: "map", trailingSymbol: "arrow.up.right") {
-                        openURL(googleURL)
+                if let address = pin.address, !address.isEmpty {
+                    DetailSection(title: "About") {
+                        FactList(facts: [.init(symbol: "mappin.and.ellipse", title: "Address", value: address)])
                     }
                 }
-
-                if let address = pin.address, !address.isEmpty {
-                    FactList(facts: [.init(symbol: "mappin.and.ellipse", title: "Address", value: address)])
+                if let coordinate = item.coordinate {
+                    let group = DetailNearby.sleep(near: coordinate, catalog: model.catalog, profile: model.profile)
+                    NearbySection(
+                        title: group.title, subtitle: item.isApproximate ? "Measured from about here" : "Measured from here",
+                        hits: group.hits, now: now
+                    ) { pushed = $0 }
                 }
-
-                Text(sourceLine(pin))
-                    .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
-                    .padding(.horizontal, Space.xxs)
+                DetailSourceLine(lines: [sourceLine(pin)])
             }
-            .padding(.horizontal, Space.screen)
-            .padding(.top, Space.xs)
-            .padding(.bottom, Space.lg)
-        }
-        .scrollIndicators(.hidden)
-        .scrollEdgeBacking()
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        } bottom: {
             if Directions.isAvailable(for: item) {
-                GoButton(placeName: item.name) { Directions.open(item) }
-                    .padding(.horizontal, Space.screen)
-                    .padding(.vertical, Space.xs)
-                    .background(Color.surface)
+                BottomBar {
+                    GoButton(placeName: item.name) { Directions.open(item) }
+                }
             }
         }
     }
+
+    /// "On your Want to go list", or "Your pin".
+    private func kindLine(_ item: SavedItem) -> String {
+        guard !item.listNames.isEmpty else { return "Your pin" }
+        let names = item.listNames.formatted(.list(type: .and).locale(Locale(identifier: "en_NZ")))
+        return "On your \(names) \(item.listNames.count == 1 ? "list" : "lists")"
+    }
+
+    // MARK: Where it is
 
     @ViewBuilder
-    private func detailLine(_ item: SavedItem, meters: Double?) -> some View {
-        if let meters {
-            let drive = DriveTime.estimate(meters: meters)
-            Label(drive.label, systemImage: "car.fill")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.signGreenLegendSecondary)
-                .labelStyle(TightLabelStyle())
-                .padding(.top, 3)
+    private func whereItIs(_ item: SavedItem) -> some View {
+        if item.isApproximate || item.coordinate == nil {
+            StatusBanner(kind: .caution(positionTitle(item)), caption: positionCaption(item))
         }
     }
 
-    private func positionNote(_ item: SavedItem) -> some View {
-        Label {
-            Text(item.coordinate == nil
-                 ? "Not placed yet. Sally places it when there is signal; until then Directions searches by name."
-                 : "Position worked out from the Google link, so it can be a few km off. Directions open Google's own link.")
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "scope")
-        }
-        .font(.subheadline)
-        .foregroundStyle(Color.inkSecondary)
-        .padding(.horizontal, Space.xxs)
+    private func positionTitle(_ item: SavedItem) -> String {
+        item.coordinate == nil ? "Not placed yet" : "Placed roughly"
     }
 
-    private func boardLabel(_ item: SavedItem) -> String {
-        item.isApproximate ? "Your pin, about here" : "Your pin"
+    private func positionCaption(_ item: SavedItem) -> String {
+        item.coordinate == nil
+            ? "Sally places it when there is signal. Until then Directions searches by name."
+            : "Worked out from the Google link, so it can be a few km off. Directions open Google's own link."
+    }
+
+    // MARK: Actions
+
+    private func actions(_ item: SavedItem) -> some View {
+        let googleURL = item.googleURL.flatMap(URL.init(string:))
+        let shareURL = item.isApproximate || item.coordinate == nil
+            ? googleURL
+            : item.coordinate.flatMap { DetailActions.shareURL(name: item.name, at: $0) }
+        return HStack(spacing: Space.xs) {
+            if let googleURL {
+                ActionTile("Google Maps", systemImage: "map.fill") { openURL(googleURL) }
+                    .accessibilityLabel("Open in Google Maps")
+            }
+            if let shareURL {
+                ShareTile(url: shareURL, name: item.name)
+            }
+        }
     }
 
     private func sourceLine(_ pin: SavedPin) -> String {
@@ -125,27 +122,6 @@ struct PinDetailView: View {
         case .manual: "Dropped in Sally"
         }
         return "\(source), \(pin.createdAt.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "en_NZ"))))."
-    }
-}
-
-/// The Google lists a pin came from, as small hairline plates that wrap.
-private struct ListPlates: View {
-    let names: [String]
-
-    var body: some View {
-        FlowLayout(spacing: Space.xs) {
-            ForEach(names, id: \.self) { name in
-                Label(name, systemImage: "list.bullet")
-                    .labelStyle(TightLabelStyle())
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.ink)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 32)
-                    .background(Color.surfaceRaised, in: .capsule)
-                    .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 1))
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

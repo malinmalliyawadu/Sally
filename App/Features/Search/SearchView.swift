@@ -1,9 +1,15 @@
 import SallyCore
 import SwiftUI
 
-/// The Search tab. With an empty field it is the browse screen: the eight things Sally can
-/// find as large blue service-sign tiles, each with the distance to the nearest one. Typing
-/// searches by name across dataset places, saved pins and towns, offline.
+/// Search, the detached button at the end of the tab bar: the home for looking things up.
+///
+/// With an empty field it is the browse page (`SearchBrowse`), set like the index of a travel
+/// guide: the eight needs, his own places, and places to see by kind.
+/// Typing searches by name across dataset places, his pins and towns, offline.
+///
+/// Every list in the app that is not on art lives in this stack: a need's ranked list, a kind
+/// of thing to see, Your places and the Google Maps import. Other screens reach them with
+/// `AppModel.show(.search, route:)`.
 struct SearchView: View {
     /// The search field's text. The field itself is the TabView's `.searchable`.
     @Binding var query: String
@@ -17,6 +23,7 @@ struct SearchView: View {
     @State private var path: [SearchRoute] = []
     @State private var results: SearchResults?
     @State private var appliedLaunch = false
+    @State private var appliedRequest: UUID?
     @Namespace private var zoom
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -24,42 +31,34 @@ struct SearchView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.md) {
+                Group {
                     if trimmedQuery.isEmpty {
-                        BrowseGrid { path.append(.category($0)) }
+                        SearchBrowse(zoom: zoom) { path.append($0) }
                     } else if let results {
                         SearchResultsList(
                             query: trimmedQuery, results: results, zoom: zoom,
-                            open: { path.append(.place($0)) },
+                            open: { path.append($0) },
                             planAround: { town in
                                 Haptics.commit()
                                 model.planAround(town)
                                 query = ""
-                                model.show(.now)
+                                model.show(.today)
                             }
                         )
+                        .padding(.horizontal, Space.screen)
                     }
                 }
-                .padding(.horizontal, Space.screen)
                 .padding(.top, Space.xs)
                 .padding(.bottom, Space.xl)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.immediately)
             .scrollEdgeBacking()
-            .background(Color.surface)
+            .background(Color.ground)
             .modifier(OwnSearchField(isOn: ownsSearchField, text: $query))
-            .navigationTitle("Search")
-            .toolbarTitleDisplayMode(.inlineLarge)
-            .navigationDestination(for: SearchRoute.self) { route in
-                switch route {
-                case .category(let category):
-                    CategoryListView(category: category, zoom: zoom) { path.append(.place($0)) }
-                case .place(let place):
-                    PlaceDestination(place: place)
-                        .navigationTransition(.zoom(sourceID: place.id, in: zoom))
-                }
-            }
+            .background { SearchPlaceholderInk().frame(width: 0, height: 0).accessibilityHidden(true) }
+            .barTitle("Search", large: true)
+            .navigationDestination(for: SearchRoute.self) { destination($0) }
             .task(id: model.dataState) {
                 await search.prepare(catalog: model.catalog, gazetteer: model.gazetteer)
                 applyLaunchOptions()
@@ -67,6 +66,34 @@ struct SearchView: View {
             .task(id: SearchKey(query: trimmedQuery, ready: search.index != nil, revision: store.revision)) {
                 await runQuery()
             }
+            .onChange(of: model.tabRequest, initial: true) { _, request in
+                apply(request)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: SearchRoute) -> some View {
+        let open: (SearchRoute) -> Void = { path.append($0) }
+        switch route {
+        case .category(let category):
+            CategoryListView(category: category, zoom: zoom) { path.append(.place($0)) }
+        case .discover(let kind):
+            DiscoverListView(kind: kind, initialReach: DiscoverLaunch.reach ?? .hour, zoom: zoom) { path.append(.place($0)) }
+        case .place(let place):
+            PlaceDestination(place: place)
+                .navigationTransition(.zoom(sourceID: place.id, in: zoom))
+        case .pin(let key):
+            PinDetailView(key: key)
+                .navigationTransition(.zoom(sourceID: SearchRoute.pinSource(key), in: zoom))
+        case .saved:
+            SavedView(zoom: zoom, open: open)
+        case .importGoogleMaps:
+            GoogleMapsImportView()
+        case .imported:
+            ImportedPlacesView()
+        case .toCheck:
+            PlacesToCheckView()
         }
     }
 
@@ -80,17 +107,25 @@ struct SearchView: View {
         guard let index = search.index else { return }
         try? await Task.sleep(for: .milliseconds(120))
         guard !Task.isCancelled else { return }
-        let pins = store.pins().map(SavedItem.init(pin:))
-        let found = await index.search(text, from: model.origin, pins: pins)
+        let found = await index.search(text, from: model.origin, pins: store.pinItems())
         guard !Task.isCancelled else { return }
         results = found
+    }
+
+    /// A screen asked for from elsewhere: "See them" after an import lands on Your places.
+    /// The Search tab is built on first show, so the request may predate this view.
+    private func apply(_ request: TabRequest?) {
+        guard let request, request.tab == .search, request.id != appliedRequest else { return }
+        appliedRequest = request.id
+        guard let route = request.route else { return }
+        query = ""
+        path = [route]
     }
 
     private func applyLaunchOptions() {
         guard !appliedLaunch, model.dataState == .ready else { return }
         appliedLaunch = true
-        let options = LaunchOptions.current
-        if let category = options.category { path = [.category(category)] }
+        if let category = LaunchOptions.current.category { path = [.category(category)] }
     }
 
     private struct SearchKey: Equatable {
@@ -101,7 +136,58 @@ struct SearchView: View {
 }
 
 extension SearchView {
-    static let prompt = "Places, saved pins and towns"
+    static let prompt = "Places, your pins and towns"
+}
+
+/// Inks the system search field's placeholder so it reads at 4.5:1 or better.
+///
+/// The system's placeholder grey is about 2.3:1 on the field by day and 3.5:1 by night. SwiftUI drops any colour given to the
+/// `.searchable` prompt `Text`, and UIKit's appearance proxies do not reach the placeholder,
+/// so this zero-size view finds the field in its window and gives it an attributed
+/// placeholder with the same words. The field stays the system's own; only the placeholder's
+/// colour changes. It looks again whenever the Search screen lays out, so a field the system
+/// rebuilds (the iOS 26 tab bar's, on returning to the tab) is inked too.
+private struct SearchPlaceholderInk: UIViewRepresentable {
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ probe: Probe, context: Context) { probe.inkSoon() }
+
+    final class Probe: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            inkSoon()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            inkSoon()
+        }
+
+        /// After the current pass, so the field SwiftUI is adding this frame exists.
+        func inkSoon() {
+            DispatchQueue.main.async { [weak self] in self?.ink() }
+        }
+
+        private func ink() {
+            guard let window else { return }
+            for field in Self.searchFields(in: window) where field.placeholder == SearchView.prompt {
+                let current = field.attributedPlaceholder?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor
+                guard current !== Self.ink else { continue }
+                field.attributedPlaceholder = NSAttributedString(string: SearchView.prompt, attributes: [.foregroundColor: Self.ink])
+            }
+        }
+
+        /// The field draws its placeholder at about 77% over its own fill, so by day
+        /// `textSecondary` would land at 3.1:1; `textPrimary` lands at about 5:1, and reads as
+        /// secondary after that blend. By night `textSecondary` lands at 5:1.
+        private static let ink = UIColor { traits in
+            UIColor(traits.userInterfaceStyle == .dark ? Color.textSecondary : Color.textPrimary).resolvedColor(with: traits)
+        }
+
+        private static func searchFields(in view: UIView) -> [UISearchTextField] {
+            if let field = view as? UISearchTextField { return [field] }
+            return view.subviews.flatMap(searchFields(in:))
+        }
+    }
 }
 
 private struct OwnSearchField: ViewModifier {
@@ -117,203 +203,23 @@ private struct OwnSearchField: ViewModifier {
     }
 }
 
-/// Where the Search tab's stack can go.
+/// Where the Search stack can go.
 enum SearchRoute: Hashable {
+    /// A need or top-up's ranked list.
     case category(PlaceCategory)
+    /// Every walk, waterfall or other thing to see of one kind near here.
+    case discover(PlaceKind)
     case place(Place)
-}
+    /// One of his own pins, by key.
+    case pin(String)
+    /// Your places: everything he saved and imported, nearest first.
+    case saved
+    case importGoogleMaps
+    /// What came in from Google Maps, list by list.
+    case imported
+    /// Pins the refiner could not pinpoint.
+    case toCheck
 
-// MARK: - Browse
-
-/// The browse grid: like a motorway services sign, the one place blue service tiles are
-/// large. Each tile carries the distance to the nearest one, so the screen answers before
-/// any tap.
-private struct BrowseGrid: View {
-    let open: (PlaceCategory) -> Void
-
-    @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        let columns = Array(
-            repeating: GridItem(.flexible(), spacing: Space.sm),
-            count: dynamicTypeSize >= .accessibility1 ? 1 : 2
-        )
-        LazyVGrid(columns: columns, spacing: Space.sm) {
-            ForEach(PlaceCategory.allCases) { category in
-                ServiceSignTile(category: category, nearest: model.hits(for: category).first) {
-                    open(category)
-                }
-            }
-        }
-    }
-}
-
-/// One large service-sign tile: flat blue sheeting, white keyline, white pictogram and name,
-/// and the nearest distance in sign numerals.
-private struct ServiceSignTile: View {
-    let category: PlaceCategory
-    let nearest: PlaceHit?
-    let action: () -> Void
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Image(systemName: category.pictogram)
-                    .font(.system(size: 30, weight: .semibold))
-                    .frame(height: 36, alignment: .leading)
-                    .accessibilityHidden(true)
-                Spacer(minLength: Space.xs)
-                Text(category.title)
-                    .signFont(.legend)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
-                    .multilineTextAlignment(.leading)
-                Group {
-                    if let nearest {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("Nearest")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Color.signBlueLegendSecondary)
-                            Text(Format.distance(nearest.distanceMeters))
-                                .font(.footnote.weight(.bold))
-                                .monospacedDigit()
-                                .contentTransition(.numericText())
-                        }
-                    } else {
-                        Text(Essential.nothingNearby)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.signBlueLegendSecondary)
-                    }
-                }
-                .lineLimit(1)
-            }
-            .foregroundStyle(Color.signWhite)
-            .padding(Space.md)
-            .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-            .background(Color.signBlue, in: shape)
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.concentric(Radius.card, inset: Radius.keylineInset), style: .continuous)
-                    .strokeBorder(Color.signWhite, lineWidth: Radius.keylineWidth)
-                    .padding(Radius.keylineInset)
-            }
-            .contentShape(shape)
-        }
-        .buttonStyle(.pressable)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
-        .accessibilityAddTraits(.isButton)
-    }
-
-    private var accessibilityText: String {
-        guard let nearest else { return "\(category.title), nothing nearby" }
-        return "\(category.title), nearest \(Format.distanceSpoken(nearest.distanceMeters))"
-    }
-}
-
-// MARK: - Results
-
-private struct SearchResultsList: View {
-    let query: String
-    let results: SearchResults
-    let zoom: Namespace.ID
-    let open: (Place) -> Void
-    let planAround: (Town) -> Void
-
-    var body: some View {
-        let now = AppClock.now
-        if results.isEmpty {
-            Card {
-                EmptyState(
-                    symbol: "magnifyingglass",
-                    title: "Nothing called \u{201C}\(query)\u{201D}",
-                    message: "Try part of a name, like \u{201C}pak\u{201D} or \u{201C}taupo\u{201D}. Search covers every place in Sally, your saved pins and towns, with or without signal."
-                )
-            }
-        } else {
-            if results.townsLead { towns }
-            if !results.places.isEmpty {
-                group("Places") {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(results.places.enumerated()), id: \.element.id) { index, hit in
-                            if index > 0 { CardDivider() }
-                            PlaceRow(hit: hit, now: now) { open(hit.place) }
-                                .matchedTransitionSource(id: hit.place.id, in: zoom)
-                        }
-                    }
-                }
-            }
-            if !results.pins.isEmpty || !results.unplacedPins.isEmpty {
-                group("Saved pins") {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(results.pins.enumerated()), id: \.element.id) { index, hit in
-                            if index > 0 { CardDivider() }
-                            SavedItemRow(hit: hit, onGo: { Directions.open(hit.item) })
-                        }
-                        ForEach(Array(results.unplacedPins.enumerated()), id: \.element.id) { index, item in
-                            if index > 0 || !results.pins.isEmpty { CardDivider() }
-                            SavedItemRow(item: item)
-                        }
-                    }
-                }
-            }
-            if !results.townsLead { towns }
-        }
-    }
-
-    @ViewBuilder
-    private var towns: some View {
-        if !results.towns.isEmpty {
-            group("Towns") {
-                ForEach(Array(results.towns.enumerated()), id: \.element.id) { index, town in
-                    if index > 0 { CardDivider() }
-                    TownRow(town: town) { planAround(town) }
-                }
-            }
-        }
-    }
-
-
-    private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        let rows = content()
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            SectionHeader(title)
-            Card { rows }
-        }
-    }
-}
-
-/// A town result: the action is planning around it.
-private struct TownRow: View {
-    let town: Town
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Space.sm) {
-                ServiceTile(symbol: "building.2.fill", size: .sm)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(town.name)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.ink)
-                    if let region = town.region, region != town.name {
-                        Text(region)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.inkSecondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text("Plan around")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.ink)
-            }
-            .padding(.horizontal, Space.md)
-            .padding(.vertical, Space.sm)
-            .frame(minHeight: HitTarget.minimum)
-            .contentShape(.rect)
-        }
-        .buttonStyle(PlaceRowStyle())
-        .accessibilityLabel("Plan around \(town.name)")
-    }
+    /// The zoom source id for a pin's row, apart from dataset place ids.
+    static func pinSource(_ key: String) -> String { "pin:\(key)" }
 }

@@ -30,11 +30,13 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>With Always, Sally notes where you stopped overnight by herself, so your trip log fills in without you opening the app. She only hears from the phone when you arrive somewhere or leave, never follows your drive, and nothing leaves your phone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Sally uses your location to show the nearest showers, places to sleep, supermarkets and diesel, and how far away they are.</string>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Overpass[wght].ttf</string>
+		<string>Gabarito[wght].ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

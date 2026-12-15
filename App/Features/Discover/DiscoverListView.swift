@@ -1,8 +1,11 @@
 import SallyCore
 import SwiftUI
 
-/// "See all" for one kind: everything of that kind in reach, best first (notability blended
-/// with distance), with the reach control and, for walks, filters by length and grade.
+/// Every thing of one kind in reach, pushed from Search's places to see: "all the walks near
+/// here". Best first (notability blended with distance): the best leads big with its photo
+/// and Directions, the rest follow as rows with their photos where Sally has them. The reach
+/// control sits on top and, for walks, filters by length and grade. Where nothing is in the
+/// first reach, it looks further by itself.
 struct DiscoverListView: View {
     let kind: PlaceKind
     let zoom: Namespace.ID
@@ -13,6 +16,8 @@ struct DiscoverListView: View {
     @State private var length: WalkLengthFilter
     @State private var grade: WalkGradeFilter
     @State private var listing: DiscoverListing?
+    /// Widening by itself happens once, on the first load: after that the reach is his.
+    @State private var mayWiden = true
 
     init(kind: PlaceKind, initialReach: DiscoverReach, zoom: Namespace.ID, open: @escaping (Place) -> Void) {
         self.kind = kind
@@ -27,7 +32,7 @@ struct DiscoverListView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 ScreenTitle(kind.pluralName)
                 ReachChips(reach: $reach)
                     .padding(.horizontal, -Space.screen)
@@ -38,7 +43,7 @@ struct DiscoverListView: View {
                 if let listing {
                     Text(countLine(listing))
                         .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.textSecondary)
                         .padding(.horizontal, Space.xxs)
                         .padding(.top, Space.md)
                         .padding(.bottom, Space.xs)
@@ -52,7 +57,7 @@ struct DiscoverListView: View {
         }
         .scrollIndicators(.hidden)
         .scrollEdgeBacking()
-        .background(Color.surface)
+        .background(Color.ground)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: Query(reach: reach, length: length, grade: grade, origin: model.origin)) { await load() }
     }
@@ -86,7 +91,26 @@ struct DiscoverListView: View {
 
     @ViewBuilder
     private func rows(_ listing: DiscoverListing) -> some View {
-        if listing.hits.isEmpty {
+        // A place of mourning keeps its place in the list, but never headlines it.
+        if let lead = listing.hits.first(where: \.place.suitsADayOut) ?? listing.hits.first {
+            let rest = listing.hits.filter { $0.id != lead.id }
+            VStack(alignment: .leading, spacing: Space.md) {
+                DiscoverLead(hit: lead) { open(lead.place) }
+                    .matchedTransitionSource(id: lead.place.id, in: zoom)
+                    .id(lead.id)
+                if !rest.isEmpty {
+                    Card {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(rest.enumerated()), id: \.element.id) { index, hit in
+                                if index > 0 { CardDivider() }
+                                DiscoverRow(hit: hit) { open(hit.place) }
+                                    .matchedTransitionSource(id: hit.place.id, in: zoom)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
             Card {
                 EmptyState(
                     symbol: kind.symbolName,
@@ -95,14 +119,6 @@ struct DiscoverListView: View {
                     actionTitle: emptyActionTitle(listing),
                     action: emptyAction(listing)
                 )
-            }
-        } else {
-            Card {
-                ForEach(Array(listing.hits.enumerated()), id: \.element.id) { index, hit in
-                    if index > 0 { CardDivider() }
-                    DiscoverRow(hit: hit) { open(hit.place) }
-                        .matchedTransitionSource(id: hit.place.id, in: zoom)
-                }
             }
         }
     }
@@ -139,6 +155,11 @@ struct DiscoverListView: View {
             catalog: model.catalog, kind: kind, origin: origin, reach: reach, length: length, grade: grade
         )
         guard !Task.isCancelled else { return }
+        if mayWiden, result.unfilteredCount == 0, let wider = reach.wider {
+            reach = wider
+            return
+        }
+        mayWiden = false
         withAnimation(listing == nil ? nil : Motion.change) { listing = result }
     }
 }

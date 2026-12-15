@@ -23,7 +23,9 @@
 set -euo pipefail
 
 UDID="${SALLY_SIM:-C8AD7042-5274-4884-B406-810E5CF7E0F9}"
-SCRATCH="/private/tmp/claude-501/s/059451414753/scratchpad"
+# Shared by every agent on this Mac; a restart may clear it, so it is made when missing.
+SCRATCH="${SALLY_SCRATCH:-/private/tmp/sally-sim}"
+mkdir -p "$SCRATCH"
 LOCK="$SCRATCH/sim.lock"
 STALE_SECONDS=240
 

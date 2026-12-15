@@ -79,14 +79,14 @@ final class AppModel {
     var introPlayed = false
 
     /// The latest request for the root tab bar to show a tab ("See them" after an import,
-    /// Now's "See all" for Saved, planning around a town from Search). `RootView` switches
-    /// to it; a screen that presents sheets closes them when a request arrives. Ask with
-    /// `show(_:)`.
+    /// planning around a town from Search). `RootView` switches to it; a screen that
+    /// presents sheets closes them when a request arrives. Ask with `show(_:route:)`.
     private(set) var tabRequest: TabRequest?
 
-    /// Asks the root tab bar to show `tab`, closing any sheet over the current tab.
-    func show(_ tab: AppTab) {
-        tabRequest = TabRequest(tab: tab)
+    /// Asks the root tab bar to show `tab`, closing any sheet over the current tab. A
+    /// `route` for Search opens that screen in its stack, for example `.saved`.
+    func show(_ tab: AppTab, route: SearchRoute? = nil) {
+        tabRequest = TabRequest(tab: tab, route: route)
     }
 
     private var lastComputedOrigin: Coordinate?
@@ -330,9 +330,10 @@ nonisolated struct AnswerSnapshot: Sendable {
     static let empty = AnswerSnapshot(origin: nil, answers: [:], topUps: [:], town: nil, townDistance: nil)
 }
 
-/// One request to show a root tab. Each request is distinct, so asking for the same tab
-/// twice still switches.
+/// One request to show a root tab, and for Search optionally a screen in its stack. Each
+/// request is distinct, so asking for the same tab twice still switches.
 struct TabRequest: Equatable {
     let tab: AppTab
+    var route: SearchRoute?
     let id = UUID()
 }

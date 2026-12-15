@@ -41,12 +41,12 @@ struct ImportedPlacesView: View {
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                             Text(total.formatted())
-                                .signFont(.display)
-                                .foregroundStyle(Color.ink)
+                                .lettering(.display)
+                                .foregroundStyle(Color.textPrimary)
                                 .contentTransition(.numericText(value: Double(total)))
                             Text(total == 1 ? "place from Google Maps" : "places from Google Maps")
-                                .signFont(.heading)
-                                .foregroundStyle(Color.inkSecondary)
+                                .lettering(.heading)
+                                .foregroundStyle(Color.textSecondary)
                         }
                         .animation(Motion.numeral, value: total)
                         RefinerStatusLine()
@@ -87,9 +87,8 @@ struct ImportedPlacesView: View {
         }
         .scrollIndicators(.hidden)
         .scrollEdgeBacking()
-        .background(Color.surface)
-        .navigationTitle("Imported places")
-        .navigationBarTitleDisplayMode(.inline)
+        .background(Color.ground)
+        .barTitle("Imported places")
         .confirmationDialog(
             confirmTitle, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
             titleVisibility: .visible, presenting: confirming
@@ -113,10 +112,10 @@ struct ImportedPlacesView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                 Text("\(count.formatted()) \(count == 1 ? "place" : "places")")
                     .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                     .contentTransition(.numericText(value: Double(count)))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,7 +125,7 @@ struct ImportedPlacesView: View {
             } label: {
                 Image(systemName: "minus.circle")
                     .font(.title3)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(width: HitTarget.minimum, height: HitTarget.minimum)
                     .contentShape(.rect)
             }
@@ -209,7 +208,7 @@ struct RefinerStatusLine: View {
                 Image(systemName: refiner.status.pending > 0 ? "scope" : "checkmark.circle")
             }
             .font(.footnote)
-            .foregroundStyle(Color.inkSecondary)
+            .foregroundStyle(Color.textSecondary)
         }
     }
 

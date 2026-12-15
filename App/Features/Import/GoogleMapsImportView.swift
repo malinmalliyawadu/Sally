@@ -2,15 +2,15 @@ import SallyCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Google Maps import: the app's one screen with instructions. Reached from Settings >
-/// Saved places, and from the Saved tab's empty state and menu.
+/// The Google Maps import: the app's one screen with instructions. Reached from Search
+/// (before anything is imported), from Your places, and from Settings.
 ///
 /// It walks one `GoogleImportSession` through explain, pick, read, review, save and done.
 /// Nothing is stored until Malin taps Import on the review. Each phase swaps in with a
 /// short crossfade and lift; under Reduce Motion, a crossfade only.
 ///
-/// When it is done, "See them" asks the root for the Saved tab (`AppModel.show(_:)`),
-/// which closes whatever sheet the import is in, from Saved or from Settings alike.
+/// When it is done, "See them" asks for Your places in Search (`AppModel.show(_:route:)`),
+/// which closes whatever sheet the import is in, from Search or from Settings alike.
 struct GoogleMapsImportView: View {
     @State private var session = GoogleImportSession()
     @State private var picking = false
@@ -34,9 +34,8 @@ struct GoogleMapsImportView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(Motion.adaptive(Motion.enter, reduceMotion: reduceMotion), value: session.phase.step)
-        .background(Color.surface)
-        .navigationTitle("Import")
-        .navigationBarTitleDisplayMode(.inline)
+        .background(Color.ground)
+        .barTitle("Import")
         .navigationBarBackButtonHidden(isBusy)
         .fileImporter(
             isPresented: $picking,
@@ -112,8 +111,8 @@ struct GoogleMapsImportView: View {
 
 // MARK: - Explainer
 
-/// How to export from Google Takeout, in three scannable steps down a dashed route line,
-/// with the one primary action at the bottom.
+/// How to export from Google Takeout: Sally on an ink panel with what this is for, then three
+/// numbered steps down one line, with the one primary action at the bottom.
 private struct ImportExplainer: View {
     let importedCount: Int
     let openTakeout: () -> Void
@@ -124,15 +123,26 @@ private struct ImportExplainer: View {
             VStack(alignment: .leading, spacing: Space.lg) {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text("Bring your Google Maps places")
-                        .signFont(.title)
-                        .foregroundStyle(Color.ink)
+                        .lettering(.title)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Google keeps your lists to itself, so they come across as a Google Takeout export. Three steps, mostly waiting for Google's email.")
+                    Text("Your Want to go list, favourites and starred places, nearest first wherever Sally is, with or without signal.")
                         .font(.body)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.paperDim)
                         .fixedSize(horizontal: false, vertical: true)
+                    SprinterMark(width: 150)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, Space.xxs)
                 }
+                .foregroundStyle(Color.paper)
+                .padding(Space.md)
+                .padding(.top, Space.xs)
+                .background(Color.keyInk, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+
+                Text("Google keeps your lists to itself, so they come across as a Google Takeout export. Three steps, mostly waiting for Google's email.")
+                    .font(.body)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 VStack(alignment: .leading, spacing: 0) {
                     ImportStep(number: 1, title: "Choose what to export", isLast: false) {
@@ -155,7 +165,7 @@ private struct ImportExplainer: View {
                     Image(systemName: "lock")
                 }
                 .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
 
                 if importedCount > 0 {
                     NavigationLink {
@@ -184,8 +194,8 @@ private struct ImportExplainer: View {
     }
 }
 
-/// One waypoint: route plate on the left with the dashed line running down to the next,
-/// title and body on the right.
+/// One step: its number in an ink disc with a line running down to the next, title and body
+/// on the right.
 private struct ImportStep<Content: View>: View {
     let number: Int
     let title: String
@@ -195,22 +205,29 @@ private struct ImportStep<Content: View>: View {
     var body: some View {
         HStack(alignment: .top, spacing: Space.md) {
             VStack(spacing: Space.xxs) {
-                RouteMarker(number: number)
+                Text(number.formatted())
+                    .lettering(.figure)
+                    .foregroundStyle(Color.ground)
+                    .frame(width: 40, height: 40)
+                    .background(Color.textPrimary, in: .circle)
+                    .accessibilityHidden(true)
                 if !isLast {
-                    VerticalRoadLine()
+                    Rectangle()
+                        .fill(Color.ruleStrong)
+                        .frame(width: 2)
                         .frame(maxHeight: .infinity)
                         .padding(.bottom, Space.xxs)
                 }
             }
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(title)
-                    .signFont(.heading)
-                    .foregroundStyle(Color.ink)
+                    .lettering(.heading)
+                    .foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 4)
+                    .padding(.top, 6)
                 content()
                     .font(.body)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.bottom, isLast ? 0 : Space.lg)

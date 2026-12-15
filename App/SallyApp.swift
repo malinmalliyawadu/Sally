@@ -4,14 +4,15 @@ import SwiftUI
 
 @main
 struct SallyApp: App {
+    /// Lets the system hand Sally an overnight stop while she is in the background.
+    @UIApplicationDelegateAdaptor(SallyAppDelegate.self) private var appDelegate
     @State private var model = AppModel.shared
     @State private var preferences = Preferences.shared
     @State private var store = UserStore.shared
 
     init() {
-        NavigationBarStyle.install()
         #if DEBUG
-        assert(SignFontCache.isAvailable, "Overpass is not registered; sign type would fall back to SF")
+        assert(LetteringCache.isAvailable, "Gabarito is not registered; lettering would fall back to SF")
         #endif
     }
 
@@ -27,34 +28,34 @@ struct SallyApp: App {
                 .environment(PlaceSearch.shared)
                 .modelContainer(store.container)
                 .preferredColorScheme(preferences.effectiveColorScheme)
-                .tint(Color.ink)
-                .task { await model.start() }
+                .tint(Color.textPrimary)
+                .landLab() // DEBUG: -sallyLandLab opens the land lab (App/Land/LandLab.swift)
         }
     }
 }
 
-/// The tab bar, in order: Now, Discover, Saved, and Search as the detached search button.
+/// The tab bar, in order: Today, Map, Trip, and Search as the detached search button.
 /// Titles and symbols live here only; CarPlay's tabs (`CarPlayTab`) reuse them.
 enum AppTab: String, CaseIterable, Hashable {
-    case now
-    case discover
-    case saved
+    case today
+    case map
+    case trip
     case search
 
     var title: String {
         switch self {
-        case .now: "Now"
-        case .discover: "Discover"
-        case .saved: "Saved"
+        case .today: "Today"
+        case .map: "Map"
+        case .trip: "Trip"
         case .search: "Search"
         }
     }
 
     var symbol: String {
         switch self {
-        case .now: "signpost.right.fill"
-        case .discover: "binoculars.fill"
-        case .saved: "bookmark.fill"
+        case .today: "sun.horizon.fill"
+        case .map: "mountain.2.fill"
+        case .trip: "point.bottomleft.forward.to.point.topright.scurvepath.fill"
         case .search: "magnifyingglass"
         }
     }
@@ -63,9 +64,9 @@ enum AppTab: String, CaseIterable, Hashable {
     static var launchTab: AppTab {
         let options = LaunchOptions.current
         if options.category != nil || options.query != nil { return .search }
-        if options.placeID != nil || options.screen != nil { return .now }
+        if options.placeID != nil || options.screen != nil { return .today }
         if let tab = options.initialTab.flatMap(AppTab.init(rawValue:)) { return tab }
-        return .now
+        return .today
     }
 }
 
@@ -78,14 +79,14 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab(AppTab.now.title, systemImage: AppTab.now.symbol, value: AppTab.now) {
-                NowView()
+            Tab(AppTab.today.title, systemImage: AppTab.today.symbol, value: AppTab.today) {
+                TodayView()
             }
-            Tab(AppTab.discover.title, systemImage: AppTab.discover.symbol, value: AppTab.discover) {
-                DiscoverView(showTab: { tab = $0 })
+            Tab(AppTab.map.title, systemImage: AppTab.map.symbol, value: AppTab.map) {
+                MapScreen()
             }
-            Tab(AppTab.saved.title, systemImage: AppTab.saved.symbol, value: AppTab.saved) {
-                SavedView()
+            Tab(AppTab.trip.title, systemImage: AppTab.trip.symbol, value: AppTab.trip) {
+                TripView()
             }
             // Search is the detached circular button at the trailing end of the bar. On iOS 27
             // that is the `.prominent` role (the `.search` role sits inside the pill there),
@@ -106,7 +107,11 @@ struct RootView: View {
         .onChange(of: model.tabRequest) { _, request in
             if let request { tab = request.tab }
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // Not before the scene is on screen: a background wake for the trip log may
+            // connect it, and must not load the dataset or start following the location.
+            guard phase != .background else { return }
+            Task { await model.start() }
             if phase == .active { model.location.start() }
         }
     }

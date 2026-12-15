@@ -35,76 +35,56 @@ struct DieselPriceCard: View {
     private func latestBlock(_ log: DieselPriceLog) -> some View {
         let isStale = now.timeIntervalSince(log.loggedAt) > DieselFormat.staleAfter
         return VStack(alignment: .leading, spacing: Space.xxs) {
-            Text("Your last price here")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.inkSecondary)
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                    price(log)
-                    loggedLabel(log).fixedSize()
-                }
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    price(log)
-                    loggedLabel(log)
-                }
+            HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
+                Text(DieselFormat.cents(log.centsPerLitre))
+                    .lettering(.display)
+                    .contentTransition(.numericText(value: log.centsPerLitre))
+                Text("c/L")
+                    .lettering(.heading)
+                    .foregroundStyle(Color.textSecondary)
             }
+            .foregroundStyle(Color.textPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Label("You logged it \(DieselFormat.age(log.loggedAt, now: now))", systemImage: "pencil")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.textPrimary)
+                .labelStyle(TightLabelStyle())
             if isStale {
                 Text("Prices move every few days. Check the board or Gaspy before you fill.")
                     .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Space.xxs)
             }
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func price(_ log: DieselPriceLog) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(DieselFormat.cents(log.centsPerLitre))
-                .signFont(.distance)
-                .contentTransition(.numericText(value: log.centsPerLitre))
-            Text("c/L")
-                .signFont(.distanceUnit)
-                .foregroundStyle(Color.inkSecondary)
-        }
-        .foregroundStyle(Color.ink)
-        .fixedSize()
-    }
-
-    private func loggedLabel(_ log: DieselPriceLog) -> some View {
-        Label("Logged \(DieselFormat.age(log.loggedAt, now: now))", systemImage: "pencil")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color.ink)
-            .labelStyle(TightLabelStyle())
-    }
-
     private var emptyBlock: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             Text("No price logged here")
-                .signFont(.heading)
-                .foregroundStyle(Color.ink)
+                .lettering(.heading)
+                .foregroundStyle(Color.textPrimary)
             Text("Sally has no live prices. Log the board price when you pass and it shows here with its age.")
                 .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func history(_ logs: [DieselPriceLog]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Earlier")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.inkSecondary)
-                .padding(.bottom, Space.xxs)
+            Rectangle().fill(Color.rule).frame(height: 1).padding(.bottom, Space.xs)
             ForEach(logs) { log in
                 HStack(alignment: .firstTextBaseline) {
                     Text(DieselFormat.price(log.centsPerLitre))
                         .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(Color.ink)
+                        .foregroundStyle(Color.textPrimary)
                     Spacer(minLength: Space.sm)
                     Text("\(DieselFormat.day(log.loggedAt, now: now)), \(DieselFormat.age(log.loggedAt, now: now))")
                         .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 .frame(minHeight: 30)
                 .contentShape(.rect)

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Validate App/Resources/places.json, towns.json and discover.json against SallyCore's Models.swift.
+"""Validate App/Resources/places.json, towns.json and discover.json against SallyCore's Models.swift,
+and the land layer in App/Resources/Land (`--land` checks only that).
 
 Exit code 0 when everything passes, 1 otherwise. Run after build.py:
 
@@ -568,7 +569,240 @@ def discover_quality_checks(places: list[dict]) -> None:
         idx.add(p["lat"], p["lon"], p)
 
 
+# ---------------------------------------------------------------------------
+# Land layer (App/Resources/Land): an independent reader of the binary formats
+# ---------------------------------------------------------------------------
+
+LAND_DIR = RESOURCES_DIR / "Land"
+LAND_W, LAND_H, LAND_TILE = 5120, 6912, 256
+LAND_BUDGET = {"heights.bin": 14_500_000, "water.bin": 2_000_000, "lines.bin": 3_000_000, "peaks.json": 400_000}
+
+
+def land_grid(lat: float, lon: float) -> tuple[float, float]:
+    import math
+
+    gx = ((lon + 180) / 360 * 512 - 492) * 256
+    gy = ((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * 512 - 307) * 256
+    return gx, gy
+
+
+def _inflate(data: bytes) -> bytes:
+    import zlib
+
+    d = zlib.decompressobj(-15)
+    out = d.decompress(data) + d.flush()
+    if d.unused_data:
+        raise ValueError("trailing bytes after deflate stream")
+    return out
+
+
+def read_land_tiles(raw: bytes, magic: bytes, header: str):
+    """Returns (header fields, {(tx, ty): inflated bytes})."""
+    import struct
+
+    if raw[:4] != magic:
+        raise ValueError(f"bad magic {raw[:4]!r}")
+    size = struct.calcsize(header)
+    fields = struct.unpack(header, raw[4 : 4 + size])
+    count = fields[-1]
+    pos, tiles = 4 + size, {}
+    for _ in range(count):
+        tx, ty, n = struct.unpack("<HHI", raw[pos : pos + 8])
+        if (tx, ty) in tiles:
+            raise ValueError(f"tile {tx},{ty} twice")
+        tiles[(tx, ty)] = _inflate(raw[pos + 8 : pos + 8 + n])
+        pos += 8 + n
+    if pos != len(raw):
+        raise ValueError(f"{len(raw) - pos} bytes left after the last tile")
+    return fields, tiles
+
+
+class LandHeights:
+    def __init__(self, raw: bytes):
+        (self.width, self.height, self.tile, self.metres, _), packed = read_land_tiles(raw, b"SLH1", "<IIIfI")
+        t = self.tile
+        self.tiles = {}
+        for key, data in packed.items():
+            if len(data) != 2 * t * t:
+                raise ValueError(f"heights tile {key}: {len(data)} bytes")
+            lo, hi = data[: t * t], data[t * t :]
+            out = [0] * (t * t)
+            for k in range(t * t):
+                z = lo[k] | (hi[k] << 8)
+                d = (z >> 1) ^ -(z & 1)
+                if k % t:
+                    prev = out[k - 1]
+                elif k:
+                    prev = out[k - t]
+                else:
+                    prev = 0
+                out[k] = (prev + d) & 0xFFFF
+            self.tiles[key] = out
+
+    def sample(self, i: int, j: int) -> float:
+        t = self.tile
+        tile = self.tiles.get((i // t, j // t))
+        return 0.0 if tile is None else tile[(j % t) * t + i % t] * self.metres
+
+    def top(self, lat: float, lon: float, radius: int = 1) -> float:
+        gx, gy = land_grid(lat, lon)
+        i, j = int(gx), int(gy)
+        return max(self.sample(i + di, j + dj) for di in range(-radius, radius + 1) for dj in range(-radius, radius + 1))
+
+
+class LandWater:
+    def __init__(self, raw: bytes):
+        (self.width, self.height, self.tile, _), self.tiles = read_land_tiles(raw, b"SLW1", "<IIII")
+        for key, data in self.tiles.items():
+            if len(data) != self.tile * self.tile:
+                raise ValueError(f"water tile {key}: {len(data)} bytes")
+
+    def sample(self, i: int, j: int) -> int:
+        t = self.tile
+        tile = self.tiles.get((i // t, j // t))
+        return 255 if tile is None else tile[(j % t) * t + i % t]
+
+    def at(self, lat: float, lon: float) -> float:
+        """Bilinear value at a point; sample (i, j) is centred on grid point (i + 0.5, j + 0.5)."""
+        gx, gy = land_grid(lat, lon)
+        x, y = gx - 0.5, gy - 0.5
+        i, j = int(x // 1), int(y // 1)
+        fx, fy = x - i, y - j
+        a, b = self.sample(i, j), self.sample(i + 1, j)
+        c, d = self.sample(i, j + 1), self.sample(i + 1, j + 1)
+        return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
+def read_land_lines(raw: bytes) -> list[tuple[int, list[tuple[float, float]]]]:
+    import struct
+
+    if raw[:4] != b"SLL1":
+        raise ValueError("bad magic")
+    (count,) = struct.unpack("<I", raw[4:8])
+    pos, lines = 8, []
+    for _ in range(count):
+        kind, n = struct.unpack("<BH", raw[pos : pos + 3])
+        vals = struct.unpack(f"<{2 * n}f", raw[pos + 3 : pos + 3 + 8 * n])
+        lines.append((kind, list(zip(vals[0::2], vals[1::2]))))
+        pos += 3 + 8 * n
+    if pos != len(raw):
+        raise ValueError(f"{len(raw) - pos} bytes left after the last line")
+    return lines
+
+
+def check_land() -> None:
+    import math
+
+    sizes = {}
+    for name, budget in LAND_BUDGET.items():
+        path = LAND_DIR / name
+        if not path.exists():
+            fail(f"land: {name} missing")
+            return
+        sizes[name] = path.stat().st_size
+        if sizes[name] > budget:
+            fail(f"land: {name} is {sizes[name] / 1e6:.2f} MB, over {budget / 1e6:.1f} MB")
+    try:
+        heights = LandHeights((LAND_DIR / "heights.bin").read_bytes())
+        water = LandWater((LAND_DIR / "water.bin").read_bytes())
+        lines = read_land_lines((LAND_DIR / "lines.bin").read_bytes())
+        peaks = json.loads((LAND_DIR / "peaks.json").read_text(encoding="utf-8"))
+    except (ValueError, KeyError, OSError) as exc:
+        fail(f"land: cannot read: {exc}")
+        return
+    for what, obj in (("heights", heights), ("water", water)):
+        if (obj.width, obj.height, obj.tile) != (LAND_W, LAND_H, LAND_TILE):
+            fail(f"land: {what} is {obj.width} x {obj.height} tile {obj.tile}")
+        for tx, ty in obj.tiles:
+            if not (0 <= tx < LAND_W // LAND_TILE and 0 <= ty < LAND_H // LAND_TILE):
+                fail(f"land: {what} tile {tx},{ty} outside the grid")
+    if not 0 < heights.metres <= 1.0:
+        fail(f"land: heights metresPerUnit {heights.metres}")
+
+    # Heights: summits (highest sample within one cell of the summit), lakes and the sea.
+    for name, lat, lon, lo, hi in (
+        ("Aoraki / Mount Cook", -43.5950, 170.1418, 3450, 3724),
+        ("Mount Ruapehu", -39.2817, 175.5685, 2450, 2797),
+        ("Taranaki Maunga", -39.2964, 174.0634, 2300, 2518),
+        ("Mitre Peak", -44.6352, 167.8558, 1400, 1683),
+        ("Lake Taupo", -38.80, 175.90, 350, 362),
+        ("Lake Wakatipu", -45.10, 168.55, 305, 315),
+        ("Wellington harbour", -41.27, 174.85, 0, 0),
+        ("Cook Strait", -41.40, 174.50, 0, 0),
+    ):
+        v = heights.top(lat, lon)
+        if not lo <= v <= hi:
+            fail(f"land: height at {name} is {v:.0f} m, expected {lo} to {hi}")
+    # The known source spikes must be gone.
+    for lat, lon in ((-40.787, 172.763), (-43.805, 173.101), (-36.12, 175.36), (-45.72, 166.76)):
+        v = heights.top(lat, lon, 3)
+        if v > 1500:
+            fail(f"land: spike left at {lat},{lon}: {v:.0f} m")
+    tallest = max(max(t) for t in heights.tiles.values()) * heights.metres
+    if not 3450 <= tallest <= 3724:
+        fail(f"land: highest sample is {tallest:.0f} m")
+
+    # Water: inside means above 128.
+    for name, lat, lon, wet in (
+        ("Lake Taupo", -38.80, 175.90, True),
+        ("Wellington harbour", -41.27, 174.85, True),
+        ("Lake Wakatipu by Queenstown", -45.045, 168.66, True),
+        ("Milford Sound", -44.64, 167.89, True),
+        ("open sea", -40.0, 170.0, True),
+        ("Motutaiko Island", -38.8543, 175.9429, False),
+        ("Mokoia Island", -38.0807, 176.2850, False),
+        ("Taupo town", -38.6857, 176.0702, False),
+        ("Queenstown town", -45.0312, 168.6626, False),
+        ("Wellington CBD", -41.2865, 174.7762, False),
+        ("Lake Rotorua shore town", -38.1368, 176.2497, False),
+    ):
+        v = water.at(lat, lon)
+        if (v > 128) != wet:
+            fail(f"land: {name} reads {'water' if v > 128 else 'land'} ({v:.0f})")
+
+    # Lines: kinds, bounds, and enough of each.
+    kinds = Counter(k for k, _ in lines)
+    points = sum(len(p) for _, p in lines)
+    for kind, low in ((0, 200), (1, 500), (2, 200)):
+        if kinds[kind] < low:
+            fail(f"land: only {kinds[kind]} lines of kind {kind}")
+    for kind, pts in lines:
+        if kind not in (0, 1, 2) or len(pts) < 2:
+            fail(f"land: bad line (kind {kind}, {len(pts)} points)")
+            break
+        if any(not (-50 <= x <= LAND_W + 50 and -50 <= y <= LAND_H + 50) or math.isnan(x) for x, y in pts):
+            fail("land: line point outside the grid")
+            break
+
+    # Peaks.
+    rows = peaks.get("peaks", []) if peaks.get("version") == 1 else []
+    if not 300 <= len(rows) <= 1500:
+        fail(f"land: {len(rows)} peaks")
+    if rows and rows[0]["name"] != "Aoraki / Mount Cook":
+        fail(f"land: first peak is {rows[0]['name']}")
+    if not any(re.search("[āēīōū]", r["name"]) for r in rows):
+        fail("land: no macrons in peak names")
+    for r in rows:
+        if set(r) != {"name", "lat", "lon", "ele"} or not r["name"].strip() or not in_bounds(r["lat"], r["lon"]):
+            fail(f"land: bad peak {r}")
+            break
+        if "—" in r["name"]:
+            fail(f"land: em dash in {r['name']}")
+    print(
+        "land: "
+        + ", ".join(f"{n} {s / 1e6:.2f} MB" for n, s in sizes.items())
+        + f"; {len(heights.tiles)} height tiles, {len(water.tiles)} water tiles, "
+        f"{len(lines)} lines ({points} points: {kinds[0]} highway, {kinds[1]} road, {kinds[2]} river), {len(rows)} peaks"
+    )
+
+
 def main() -> int:
+    if "--land" in sys.argv[1:]:
+        check_land()
+        for e in errors:
+            print(f"  - {e}")
+        print("FAILED" if errors else "OK: the land layer passes all checks")
+        return 1 if errors else 0
     enums, structs = parse_models(MODELS.read_text(encoding="utf-8"))
     for needed in ("Place", "CampInfo", "FuelInfo", "GymInfo", "SightInfo", "WalkInfo", "SupermarketInfo", "Town", "PlacesFile", "TownsFile"):
         if needed not in structs:
@@ -593,6 +827,7 @@ def main() -> int:
     print("discover by kind: " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(p["kind"] for p in sights).items())))
     print(f"discover.json: {len(discover_raw.encode('utf-8')) / 1024:.0f} KB")
     print(f"enums read from Models.swift: {', '.join(sorted(enums))}")
+    check_land()
     if errors:
         print(f"\nFAILED with {len(errors)} problem(s):")
         for e in errors[:60]:

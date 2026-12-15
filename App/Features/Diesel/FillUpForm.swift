@@ -60,7 +60,7 @@ struct FillUpForm: View {
                 } footer: {
                     problemText(amountProblem)
                 }
-                .listRowBackground(Color.surfaceRaised)
+                .listRowBackground(Color.panel)
 
                 Section {
                     numberRow("Odometer", text: $odometer, field: .odometer, unit: "km", keyboard: .numberPad, prompt: "Optional")
@@ -71,7 +71,7 @@ struct FillUpForm: View {
                         Text("Two or more readings give you litres per 100 km.")
                     }
                 }
-                .listRowBackground(Color.surfaceRaised)
+                .listRowBackground(Color.panel)
 
                 Section {
                     Picker("Station", selection: $placeID) {
@@ -82,21 +82,20 @@ struct FillUpForm: View {
                     }
                     DatePicker("When", selection: $date, in: ...AppClock.now.addingTimeInterval(3600))
                 }
-                .listRowBackground(Color.surfaceRaised)
+                .listRowBackground(Color.panel)
 
                 if case .edit = mode {
                     Section {
                         Button("Delete fill-up", role: .destructive) { confirmDelete = true }
                             .frame(maxWidth: .infinity)
                     }
-                    .listRowBackground(Color.surfaceRaised)
+                    .listRowBackground(Color.panel)
                 }
             }
             .scrollContentBackground(.hidden)
             .scrollEdgeBacking()
-            .background(Color.surface)
-            .navigationTitle(isEditing ? "Edit fill-up" : "Log fill-up")
-            .navigationBarTitleDisplayMode(.inline)
+            .background(Color.ground)
+            .barTitle(isEditing ? "Edit fill-up" : "Log fill-up")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -125,7 +124,7 @@ struct FillUpForm: View {
             }
         }
         .interactiveDismissDisabled(isDirty)
-        .presentationBackground(Color.surface)
+        .presentationBackground(Color.ground)
         .onAppear(perform: load)
     }
 
@@ -136,19 +135,19 @@ struct FillUpForm: View {
         VStack(spacing: Space.xxs) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
                 Text(perLitre.map(DieselFormat.cents) ?? "0.0")
-                    .signFont(.display)
-                    .foregroundStyle(perLitre == nil ? Color.inkFaint : Color.ink)
+                    .lettering(.display)
+                    .foregroundStyle(perLitre == nil ? Color.ruleStrong : Color.textPrimary)
                     .contentTransition(.numericText())
                     .animation(Motion.numeral, value: perLitre)
                 Text("c a litre")
-                    .signFont(.label)
-                    .foregroundStyle(Color.inkSecondary)
+                    .lettering(.label)
+                    .foregroundStyle(Color.textSecondary)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             Text(perLitre == nil ? "Type litres and the total to see the price" : "Worked out from what you paid")
                 .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Space.xs)
@@ -161,12 +160,12 @@ struct FillUpForm: View {
     ) -> some View {
         HStack(spacing: Space.xs) {
             Text(title)
-                .foregroundStyle(Color.ink)
+                .foregroundStyle(Color.textPrimary)
             Spacer(minLength: Space.sm)
             if let prefix {
-                Text(prefix).foregroundStyle(Color.inkSecondary)
+                Text(prefix).foregroundStyle(Color.textSecondary)
             }
-            TextField(title, text: text, prompt: Text(prompt).foregroundStyle(Color.inkFaint))
+            TextField(title, text: text, prompt: Text(prompt).foregroundStyle(Color.ruleStrong))
                 .keyboardType(keyboard)
                 .multilineTextAlignment(.trailing)
                 .focused($focus, equals: field)
@@ -175,7 +174,7 @@ struct FillUpForm: View {
                 .fixedSize(horizontal: true, vertical: false)
             // Every row keeps the unit column, so figures line up down the form.
             Text(unit ?? "")
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(minWidth: 24, alignment: .leading)
                 .accessibilityHidden(unit == nil)
         }
@@ -188,7 +187,7 @@ struct FillUpForm: View {
     private func problemText(_ problem: String?) -> some View {
         if let problem {
             Label(problem, systemImage: "exclamationmark.circle")
-                .foregroundStyle(Color.ink)
+                .foregroundStyle(Color.textPrimary)
         }
     }
 

@@ -38,6 +38,18 @@ final class CarPlayListRenderer {
         })
     }
 
+    /// Sets again every row's image that is a photo, after `CarPlayArtworkRenderer` has
+    /// decoded one; spots never change and are left alone.
+    func refreshPhotos() {
+        guard let content else { return }
+        for (s, section) in content.sections.enumerated() {
+            for (i, item) in section.items.enumerated() {
+                guard case .photo = item.artwork else { continue }
+                rows[s][i].setImage(item.artwork.flatMap(artwork.image(for:)))
+            }
+        }
+    }
+
     // MARK: Rows
 
     private func makeRow(_ item: CarPlayItem) -> CPListItem {

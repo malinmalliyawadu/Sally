@@ -7,20 +7,25 @@ import SallyCore
 ///
 /// ```
 /// Tab bar (root)
-/// ├─ Now     the four answers, then Tonight ──────────────┐
+/// ├─ Today   the four answers, the day's ideas, Tonight ──┐
+/// │            └─ Tonight's light ── Sleep list ──────────┤
 /// ├─ Saved   saved places within 50 km, nearest first    │
 /// └─ Find    the eight categories ── category list ───────┤
+///            things to see by kind ── that kind's list ───┤
 ///                                                         └─ choose a place:
 ///                                                            directions start in Maps, and
 ///                                                            its details wait behind Maps
 /// ```
 /// The fueling category allows three templates deep including the root, so the deepest
-/// path (Find, a category, a place) fits exactly; `maximumDepth` guards it anyway.
+/// path (Find, a list, a place) fits exactly; `maximumDepth` guards it anyway.
+///
+/// Today's ideas are the phone's: the shared `DayPlanner`, brought up to date here with the
+/// same inputs Today uses, since the car can run with no phone screen at all.
 ///
 /// Live updates: the coordinator reads a `CarPlayInput` snapshot inside
 /// `withObservationTracking`, so any change the snapshot depends on (answers recomputed
-/// after the van moves 250 m, a place saved on the phone, location permission, the data
-/// finishing loading) schedules one coalesced refresh. A 30 second tick keeps times current
+/// after the van moves 250 m, new ideas, a place saved on the phone, location permission,
+/// the data finishing loading) schedules one coalesced refresh. A 30 second tick keeps times current
 /// ("Closes in 25 min", "Dark in 1 h 38 min"). Lists update their rows in place (see
 /// `CarPlayListRenderer`), so nothing flickers.
 @MainActor
@@ -36,16 +41,33 @@ final class CarPlayCoordinator {
     private let store: UserStore
     private let artwork: CarPlayArtworkRenderer
 
+    private let planner: DayPlanner
+    private let trip: TripLog
     private var tabs: [(tab: CarPlayTab, renderer: CarPlayListRenderer)] = []
-    /// Category lists pushed from Find or Tonight, while they are on screen.
-    private var categoryLists: [(category: PlaceCategory, renderer: CarPlayListRenderer)] = []
+    /// Lists pushed from Find or Tonight, while they are on screen.
+    private var pushedLists: [(list: PushedList, renderer: CarPlayListRenderer)] = []
     /// The details screen, while it is on screen.
     private var details: (destination: CarPlayDestination, template: CPInformationTemplate, content: CarPlayDetails)?
 
-    /// Discover's picks, worked out off the main thread by the same `DiscoverSnapshot` the
-    /// phone's Discover tab uses, and the key of the one being worked out.
-    private var discover: DiscoverSnapshot?
-    private var discoverPending: DiscoverSnapshot.Key?
+    /// A list pushed over a tab.
+    private enum PushedList: Hashable {
+        case category(PlaceCategory)
+        case sights(PlaceKind)
+
+        var title: String {
+            switch self {
+            case .category(let category): category.title
+            case .sights(let kind): kind.pluralName
+            }
+        }
+    }
+
+    /// Things to see by kind for Find, the key they were worked out for, and the key of the
+    /// ones being worked out.
+    private var sights: (key: CarPlaySights.Key, kinds: [CarPlayInput.Sights])?
+    private var sightsPending: CarPlaySights.Key?
+    /// Place ids with a bundled photo, read once.
+    private lazy var photoIDs = Set(PhotoCatalog.shared.photos.map(\.placeID))
 
     private var refreshScheduled = false
     private var tickTask: Task<Void, Never>?
@@ -53,16 +75,19 @@ final class CarPlayCoordinator {
 
     init(
         interfaceController: CPInterfaceController, scene: CPTemplateApplicationScene,
-        model: AppModel = .shared, store: UserStore = .shared
+        model: AppModel = .shared, store: UserStore = .shared, planner: DayPlanner = .shared, trip: TripLog = .shared
     ) {
         self.interfaceController = interfaceController
         self.scene = scene
         self.model = model
         self.store = store
+        self.planner = planner
+        self.trip = trip
         artwork = CarPlayArtworkRenderer(
             size: CPListItem.maximumImageSize,
             scale: interfaceController.carTraitCollection.displayScale
         )
+        artwork.photoDidLoad = { [weak self] in self?.refreshPhotos() }
     }
 
     // MARK: Lifecycle
@@ -94,7 +119,7 @@ final class CarPlayCoordinator {
         tickTask = nil
         startTask = nil
         tabs = []
-        categoryLists = []
+        pushedLists = []
         details = nil
     }
 
@@ -105,13 +130,19 @@ final class CarPlayCoordinator {
         return renderer
     }
 
-    /// The one place that says what each tab shows. Add Discover here.
+    /// The one place that says what each tab shows.
     private func content(for tab: CarPlayTab, _ input: CarPlayInput, limits: CarPlayLimits) -> CarPlayList {
         switch tab {
-        case .now: CarPlayContent.now(input, limits: limits)
-        case .discover: CarPlayContent.discover(input, limits: limits)
+        case .today: CarPlayContent.today(input, limits: limits)
         case .saved: CarPlayContent.saved(input, limits: limits)
         case .find: CarPlayContent.find(input, limits: limits)
+        }
+    }
+
+    private func content(for list: PushedList, _ input: CarPlayInput, limits: CarPlayLimits) -> CarPlayList {
+        switch list {
+        case .category(let category): CarPlayContent.category(category, input, limits: limits)
+        case .sights(let kind): CarPlayContent.sights(kind, input, limits: limits)
         }
     }
 
@@ -145,9 +176,9 @@ final class CarPlayCoordinator {
         }
 
         let onScreen = Set(interfaceController.templates.map(ObjectIdentifier.init))
-        categoryLists.removeAll { !onScreen.contains(ObjectIdentifier($0.renderer.template)) }
-        for (category, renderer) in categoryLists {
-            renderer.show(CarPlayContent.category(category, input, limits: limits))
+        pushedLists.removeAll { !onScreen.contains(ObjectIdentifier($0.renderer.template)) }
+        for (list, renderer) in pushedLists {
+            renderer.show(content(for: list, input, limits: limits))
         }
 
         if let details, onScreen.contains(ObjectIdentifier(details.template)) {
@@ -159,6 +190,12 @@ final class CarPlayCoordinator {
         } else {
             details = nil
         }
+    }
+
+    /// A photo has decoded: every list showing it swaps it in for the spot.
+    private func refreshPhotos() {
+        for (_, renderer) in tabs { renderer.refreshPhotos() }
+        for (_, renderer) in pushedLists { renderer.refreshPhotos() }
     }
 
     /// Copies what CarPlay needs out of the model. Everything read here is observed.
@@ -174,7 +211,7 @@ final class CarPlayCoordinator {
             status = .ready
         }
 
-        var input = CarPlayInput(status: status, now: now, origin: model.origin, profile: model.profile)
+        var input = CarPlayInput(status: status, now: now, origin: model.origin, photoIDs: photoIDs, profile: model.profile)
         guard status == .ready, let origin = model.origin else { return input }
 
         if case .town(let town) = model.originSource {
@@ -187,9 +224,8 @@ final class CarPlayCoordinator {
         input.answers = Dictionary(uniqueKeysWithValues: Essential.allCases.map { ($0, model.answers(for: $0)) })
         input.topUps = Dictionary(uniqueKeysWithValues: TopUp.allCases.map { ($0, model.nearby($0)) })
         input.sun = Sun.times(on: now, at: origin)
-        if let discover = discoverSnapshot(origin: origin, now: now) {
-            input.discover = CarPlayInput.Discover(snapshot: discover)
-        }
+        input.ideas = ideas(origin: origin, now: now)
+        input.sights = sights(origin: origin)
 
         let radius = SavedScope.nearbyRadius
         input.saved.radius = radius
@@ -200,26 +236,49 @@ final class CarPlayCoordinator {
         return input
     }
 
-    /// The Discover snapshot for here and now, the one the phone's Discover tab would show
-    /// at its default reach. Returns the last one while a fresh one is worked out, and
-    /// refreshes the lists when it lands.
-    private func discoverSnapshot(origin: Coordinate, now: Date) -> DiscoverSnapshot? {
-        let key = DiscoverSnapshot.Key(origin: origin, reach: .around, now: now, savedRevision: store.revision)
-        guard discover?.key != key, discoverPending != key else { return discover }
-        discoverPending = key
-        let saved = model.savedNearest(in: store, within: DiscoverReach.further.radiusMeters)
-            .filter { $0.item.place == nil || $0.item.place?.kind.isDiscovery == true }
+    /// Today's ideas, the ones the phone's posters show, with the places, saved things and
+    /// drive times they name. Brings the shared planner up to date first, with exactly the
+    /// inputs Today gives it; it does nothing when none of them changed.
+    private func ideas(origin: Coordinate, now: Date) -> CarPlayInput.Ideas {
+        let model = model, store = store
+        planner.update(model: model, store: store, trip: trip, origin: origin, now: now)
+        var ideas = CarPlayInput.Ideas(ideas: Array(planner.ideas.prefix(CarPlayContent.maximumIdeas)))
+        let named = ideas.ideas.flatMap { idea in
+            [(idea.hero.placeID, idea.hero.savedID)] + idea.steps.map { ($0.placeID, $0.savedID) }
+        }
+        for id in named.compactMap(\.0) where ideas.places[id] == nil {
+            ideas.places[id] = model.place(id: id)
+        }
+        let savedIDs = Set(named.compactMap(\.1))
+        if !savedIDs.isEmpty {
+            for item in model.savedItems(in: store) where savedIDs.contains(item.id) {
+                ideas.saved[item.id] = item
+            }
+        }
+        for idea in ideas.ideas {
+            guard let id = idea.hero.placeID, let place = ideas.places[id] else { continue }
+            let hit = PlaceHit(place: place, distanceMeters: Geo.distance(origin, place.coordinate))
+            let time = model.eta.driveTime(to: hit, from: origin)
+            if !time.isApproximate { ideas.driveMinutes[id] = time.minutes }
+        }
+        return ideas
+    }
+
+    /// Things to see by kind near here. Returns the last ones while fresh ones are worked
+    /// out, and refreshes the lists when they land.
+    private func sights(origin: Coordinate) -> [CarPlayInput.Sights]? {
         let catalog = model.catalog
+        let key = CarPlaySights.Key(origin: origin, catalogCount: catalog.places.count)
+        guard sights?.key != key, sightsPending != key else { return sights?.kinds }
+        sightsPending = key
         Task { [weak self] in
-            let snapshot = await DiscoverSnapshot.make(
-                key: key, catalog: catalog, origin: origin, reach: .around, now: now, saved: saved
-            )
-            guard let self, self.discoverPending == key else { return }
-            self.discover = snapshot
-            self.discoverPending = nil
+            let kinds = await CarPlaySights.make(catalog: catalog, origin: origin)
+            guard let self, self.sightsPending == key else { return }
+            self.sights = (key, kinds)
+            self.sightsPending = nil
             self.scheduleRefresh()
         }
-        return discover
+        return sights?.kinds
     }
 
     /// Why there is no origin yet, in CarPlay's terms. A saved "planning around" town or a
@@ -239,7 +298,9 @@ final class CarPlayCoordinator {
         case .none:
             break
         case .category(let category):
-            showCategory(category)
+            push(.category(category))
+        case .sights(let kind):
+            push(.sights(kind))
         case .go(let destination):
             go(to: destination)
         }
@@ -247,11 +308,11 @@ final class CarPlayCoordinator {
 
     private var canPush: Bool { interfaceController.templates.count < Self.maximumDepth }
 
-    private func showCategory(_ category: PlaceCategory) {
+    private func push(_ list: PushedList) {
         guard canPush else { return }
-        let renderer = CarPlayListRenderer(title: category.title, artwork: artwork) { [weak self] in self?.perform($0) }
-        renderer.show(CarPlayContent.category(category, makeInput(now: AppClock.now), limits: limits))
-        categoryLists.append((category, renderer))
+        let renderer = CarPlayListRenderer(title: list.title, artwork: artwork) { [weak self] in self?.perform($0) }
+        renderer.show(content(for: list, makeInput(now: AppClock.now), limits: limits))
+        pushedLists.append((list, renderer))
         interfaceController.pushTemplate(renderer.template, animated: true, completion: nil)
     }
 

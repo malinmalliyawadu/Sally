@@ -2,7 +2,7 @@ import SallyCore
 import SwiftUI
 
 /// The standard list row on quiet surfaces: a small service tile, the place name in SF with a
-/// quiet second line and status plate, and the distance right-aligned in Overpass. Place rows
+/// quiet second line and status plate, and the distance right-aligned in Gabarito. Place rows
 /// usually sit inside a `Card`, separated by `CardDivider`.
 ///
 /// ```swift
@@ -49,7 +49,7 @@ struct PlaceRow: View {
         HStack(spacing: 0) {
             rowButton
             if let onGo {
-                GoButton(placeName: place.name, style: .compact, action: onGo)
+                GoButton(placeName: place.name, style: .row, action: onGo)
                     .padding(.trailing, Space.xs)
             }
         }
@@ -62,13 +62,13 @@ struct PlaceRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(place.name)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.ink)
+                        .foregroundStyle(Color.textPrimary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if !secondLine.isEmpty {
                         Text(secondLine)
                             .font(.subheadline)
-                            .foregroundStyle(Color.inkSecondary)
+                            .foregroundStyle(Color.textSecondary)
                             .lineLimit(1)
                     }
                     if let status {
@@ -100,7 +100,7 @@ struct PlaceRow: View {
 struct PlaceRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(configuration.isPressed ? Color.surfacePressed : Color.clear)
+            .background(configuration.isPressed ? Color.panelPressed : Color.clear)
             .animation(configuration.isPressed ? nil : Motion.release, value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, pressed in
                 if pressed { Haptics.tap() }
@@ -122,5 +122,5 @@ struct PlaceRowStyle: ButtonStyle {
         }
         .padding()
     }
-    .background(Color.surface)
+    .background(Color.ground)
 }
