@@ -94,6 +94,12 @@ it is usable right now, then the facts, with one Directions button. Settings ope
 - SwiftData for what Malin creates (saved places, notes, diesel price logs, fill-ups, the trip).
 - Metal for the land (`App/Land`): one fragment shader ray-marches the bundled height grid for
   both the posters and the map. Draw on demand, never a free-running loop: battery matters.
+  Posters are painted off the main thread, one at a time, posters on screen first
+  (`LandSnapshot`'s queue); Today paints its other pages, and each page's light for the next
+  hour, ahead in the background (`TodayView.paintAhead`), so a swipe or the light moving on
+  finds a finished poster. Painted posters are kept in memory up to about 240 MB and on disk
+  (Caches/Land) up to about 500 MB, least recently used first out. The composer's viewpoint
+  search runs across all cores and must stay deterministic: same place and light, same view.
 - CoreLocation for position, and visit monitoring for the trip log. MapKit only for
   `MKDirections` ETAs, name lookups and opening Maps. No `Map` views.
 - Open-Meteo for tonight's weather (free, no key).
@@ -253,11 +259,16 @@ bearing decides which faces are lit. Text on a poster takes its colour from the 
 
 Posters are alive but calm. The signature: **the light comes up**. On first open the poster
 starts in its pre-dawn inks and the sun climbs to now, about 1.2 s, once a day. Swiping between
-ideas moves art and title at different rates. On the map the camera flies between places.
+ideas moves art and title at different rates. Turning the phone moves the eye a little into the
+poster (requested 2026-12-16): every pixel of land moves by its real distance, painted with each
+poster as a depth layer, so near ridges slide across far ones while the sky and sun hardly move;
+the eye drifts back to the middle about 2 s after the phone is still, and the gyro runs only
+while a poster is on screen and never in Low Power Mode (`LandDepth`, `PosterTilt`,
+`parallax_fs`). On the map the camera flies between places.
 Everything else is feedback: glass buttons swell under the finger with a light haptic, rows and
 cards press to 0.97, numerals roll, springs for
 anything a finger starts, 150 to 300 ms, exits faster than entrances, everything interruptible.
-With Reduce Motion: no light-up, no parallax, no flying, crossfades only, and a pressed button
+With Reduce Motion: no light-up, no parallax or tilt, no flying, crossfades only, and a pressed button
 dims instead of moving.
 
 ### Copy
@@ -327,7 +338,9 @@ cd Packages/SallyCore && swift test
   `-sallyQuery <text>` opens Search with a query, `-sallyPlace <place id>` opens that
   place's detail, `-sallyScreen <settings|towns>` opens that screen, `-sallyNow <ISO8601>`
   pins the clock, `-sallyAppearance <light|dark>` forces a scheme. For the new screens:
-  `-sallyIdea <n>` and `-sallyLightUp` on Today, `-sallyLens <lens>`, `-sallySpan <km>`,
+  `-sallyIdea <n>` and `-sallyLightUp` on Today, `-sallyPosterStats` to print how long each poster takes,
+  `-sallyTilt <x>,<y>` to hold the posters'
+  tilt (the simulator has no gyro), `-sallyLens <lens>`, `-sallySpan <km>`,
   `-sallyPitch <deg>` and `-sallyMapSelect <n>` on the map, `-sallySeedTrip`, `-sallyStay <n>`
   and `-sallyClearTrip` on Trip. `App/Model/LaunchOptions.swift` documents every one.
 - The status bar clock in a capture is only true from `simctl` or `sim.sh`; the simulator

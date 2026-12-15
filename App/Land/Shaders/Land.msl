@@ -90,7 +90,7 @@ struct PosterUniforms {
     float4 up;           // xyz
     float4 sun;          // xyz direction to the sun (or moon); w: light strength 0...1
     float4 frame;        // x,y render size in pixels; z tan(half vertical fov); w zScale (grid units per metre)
-    float4 misc;         // x layer (1 sky, 2 land); y exaggeration; z height scale (texture unit to metres); w seed
+    float4 misc;         // x layer (1 sky, 2 land, 3 depth); y exaggeration; z height scale (texture unit to metres); w seed
     float4 sky;          // x horizon fraction from the top; y wobble amplitude (fraction of height); z stars (0/1); w render scale (pixels per point)
     float4 bands;        // band edges as fractions of the horizon line: x, y, z; w unused
     float4 skyInk[4];    // top to horizon
@@ -338,6 +338,8 @@ fragment float4 poster_fs(FullscreenOut in [[stage_in]],
         }
     }
     if (!hit) return float4(0);
+    // The depth layer: how near the land is, for the tilt parallax (see LandPainter).
+    if (u.misc.x > 2.5) return float4(1.0 / t, 0, 0, 1);
     float3 p = o + d * t;
     float foot = max(t * pixelAngle, 1e-4);
     float lod = clamp(log2(max(foot * 1.2, 1.0)), 0.0, 7.0);
@@ -410,6 +412,51 @@ fragment float4 poster_fs(FullscreenOut in [[stage_in]],
     int band = dk < R.x ? 0 : dk < R.y ? 1 : dk < R.z ? 2 : dk < R.w ? 3 : 4;
     if (band > 0) col = mix(col, u.mist.rgb, u.mistSteps[band - 1]);
     return float4(col, 1);
+}
+
+// MARK: - Tilt parallax
+
+// The poster's land, every pixel moved by its own nearness n (see LandDepth.swift): to
+// `base - n * span` pixels from where it was painted. Drawn backwards: for each pixel on screen,
+// walk the line of places it could have come from, nearest first, and take the first whose
+// nearness puts it here. A near ridge covers what is behind it; far land shows again as it
+// slides out from behind. With no motion it is the painted land, pixel for pixel.
+struct ParallaxUniforms {
+    float4 frame;    // xy size in pixels
+    float4 motion;   // xy base, zw span, in pixels
+};
+
+fragment float4 parallax_fs(FullscreenOut in [[stage_in]],
+                            constant ParallaxUniforms& u [[buffer(0)]],
+                            texture2d<float> land [[texture(0)]],
+                            texture2d<float> depth [[texture(1)]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float2 size = u.frame.xy;
+    float2 start = float2(in.uv.x, 1 - in.uv.y) * size - u.motion.xy;
+    float2 span = u.motion.zw;
+    float2 lo = float2(0.5), hi = size - 0.5;
+    // About one step a pixel at the widest spread.
+    int steps = clamp(int(ceil(length(span))), 1, 48);
+    float w = 1, wBefore = 1, gapBefore = 0;
+    float2 q = clamp(start + span, lo, hi);
+    for (int i = 0; i <= steps; i++) {
+        w = 1.0 - float(i) / float(steps);
+        q = clamp(start + w * span, lo, hi);
+        // Stored as 1 + 254 n, with 0 for the sky.
+        float n = max(0.0, (depth.sample(s, q / size).r * 255.0 - 1.0) / 254.0);
+        float gap = n - w;
+        if (gap >= 0) {
+            if (i > 0) {
+                // Between the last miss and this hit, where the line meets the land.
+                w = mix(wBefore, w, gapBefore / (gapBefore - gap));
+                q = clamp(start + w * span, lo, hi);
+            }
+            break;
+        }
+        wBefore = w;
+        gapBefore = gap;
+    }
+    return land.sample(s, q / size);
 }
 
 // MARK: - Relief map
@@ -640,6 +687,26 @@ fragment float4 line_fs(LineOut in [[stage_in]], constant LineUniforms& lu [[buf
 }
 
 // MARK: - Height pyramid
+
+/// A poster's depth layer from the shader's inverse distances (0 for the sky): nearness
+/// 1 + 254 sqrt(min(1, v / reference)) out of 255, grown by a pixel on the nearer side of every
+/// edge so the soft edge of a ridge moves with the ridge. See LandDepth.swift.
+kernel void depth_nearness(texture2d<float, access::read> inv [[texture(0)]],
+                           texture2d<float, access::write> out [[texture(1)]],
+                           constant float& reference [[buffer(0)]],
+                           uint2 gid [[thread_position_in_grid]]) {
+    int w = int(out.get_width()), h = int(out.get_height());
+    if (int(gid.x) >= w || int(gid.y) >= h) return;
+    float m = 0;
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            int2 p = clamp(int2(gid) + int2(dx, dy), int2(0), int2(w - 1, h - 1));
+            float v = inv.read(uint2(p)).r;
+            if (v > 0) m = max(m, (1.0 + 254.0 * sqrt(min(1.0, v / reference))) / 255.0);
+        }
+    }
+    out.write(float4(m), gid);
+}
 
 /// Level 0 of the poster's maximum-height pyramid: each cell is the highest of the 5 x 5 texels
 /// whose bilinear surface spans its 4 x 4 texel cells.
