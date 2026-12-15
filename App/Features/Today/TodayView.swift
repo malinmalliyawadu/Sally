@@ -28,6 +28,9 @@ struct TodayView: View {
     /// True while the first poster's art is printed ahead of the light coming up.
     @State private var warming = false
     @State private var lastLayout: TodayLayout?
+    /// Where Directions and the needs start, from the top of the screen: each page's plan
+    /// sits just above it.
+    @State private var controlsTop: CGFloat = 0
     @Environment(\.displayScale) private var displayScale
     @Namespace private var zoom
 
@@ -111,6 +114,9 @@ struct TodayView: View {
                         van: isFirst ? Double(lightUp?.arrival ?? 1) : nil,
                         arrival: isFirst ? (lightUp?.arrival ?? 1) : 1
                     )
+                    .overlay(alignment: .top) {
+                        pagePlan(idea, isCurrent: index == currentIndex(in: ideas), arrival: isFirst ? (lightUp?.arrival ?? 1) : 1)
+                    }
                 }
             }
             .scrollTargetLayout()
@@ -122,16 +128,27 @@ struct TodayView: View {
         .scrollEdgeEffectHidden(true, for: .all)
     }
 
-    /// The plan, Directions and the needs, over the foot of the art.
+    /// An idea's plan (what to do, where to sleep), printed on its own page so it travels with
+    /// the art when the posters are swiped. Its foot sits just above Directions.
+    private func pagePlan(_ idea: DayIdea, isCurrent: Bool, arrival: CGFloat) -> some View {
+        IdeaPlan(idea: idea) { open($0) }
+            .padding(.horizontal, Space.screen)
+            .artTypeLimit()
+            .frame(maxWidth: .infinity)
+            .frame(height: max(0, controlsTop - Space.sm), alignment: .bottom)
+            .opacity(controlsTop > 0 ? arrival : 0)
+            .offset(y: (1 - arrival) * 40)
+            .accessibilityHidden(!isCurrent)
+    }
+
+    /// Directions, settings and the needs, over the foot of the art. They stay put while the
+    /// posters, and the plan printed on each, swipe past beneath.
     private func plan(_ ideas: [DayIdea], layout: TodayLayout) -> some View {
         let index = currentIndex(in: ideas)
         let idea = ideas[index]
         let stock = stock(for: light(for: idea))
         let arrival = lightUp?.arrival ?? 1
         return VStack(spacing: Space.sm) {
-            IdeaPlan(idea: idea, stock: stock) { open($0) }
-                .id(idea.id)
-                .transition(.opacity)
             HStack(spacing: Space.sm) {
                 GoButton(placeName: idea.hero.name) { go(idea) }
                 RoundButton("Settings", systemImage: "gearshape.fill") { settingsShown = true }
@@ -139,7 +156,7 @@ struct TodayView: View {
             if let town = planningTown {
                 PlanningLine(town: town, stock: stock, change: { townsShown = true }, stop: { model.useLiveLocation() })
             }
-            NeedsStrip(stock: stock, meters: { model.best(for: $0)?.distanceMeters }) { need in
+            NeedsStrip(meters: { model.best(for: $0)?.distanceMeters }) { need in
                 path.append(.category(PlaceCategory(need)))
             }
         }
@@ -149,6 +166,8 @@ struct TodayView: View {
         .artTypeLimit()
         .opacity(arrival)
         .offset(y: (1 - arrival) * 40)
+        // Measured outside the arrival offset, so the plans above do not ride it twice.
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { controlsTop = $0 }
     }
 
     // MARK: Words

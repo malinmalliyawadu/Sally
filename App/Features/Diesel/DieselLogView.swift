@@ -60,7 +60,7 @@ struct DieselLogView: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(Space.lg)
         .scrollContentBackground(.hidden)
-        .scrollEdgeBacking()
+        .softScrollEdges()
         .background(Color.ground)
         .contentMargins(.top, Space.xs, for: .scrollContent)
         .navigationBarTitleDisplayMode(.inline)
@@ -76,7 +76,7 @@ struct DieselLogView: View {
         .sheet(item: $editing) { fillUp in
             FillUpForm(mode: .edit(fillUp)) { offerUndo($0) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             UndoBar(message: undo == nil ? nil : "Fill-up deleted") {
                 if let undo { store.restoreFillUp(undo.snapshot) }
                 withAnimation(Motion.change) { undo = nil }

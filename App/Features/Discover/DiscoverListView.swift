@@ -56,7 +56,7 @@ struct DiscoverListView: View {
             .padding(.bottom, Space.xl)
         }
         .scrollIndicators(.hidden)
-        .scrollEdgeBacking()
+        .softScrollEdges()
         .background(Color.ground)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: Query(reach: reach, length: length, grade: grade, origin: model.origin)) { await load() }

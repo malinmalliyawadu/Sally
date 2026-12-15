@@ -43,7 +43,8 @@ struct TripView: View {
                     }
                 }
                 .scrollIndicators(.hidden)
-                .scrollEdgeEffectHidden(true, for: .top)
+                .softScrollEdges()
+                .scrollEdgeEffectHidden(!pastHead, for: .top)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.contentOffset.y + geometry.contentInsets.top > headHeight - outer.safeAreaInsets.top
                 } action: { _, past in
@@ -52,8 +53,6 @@ struct TripView: View {
                 .ignoresSafeArea(edges: .top)
             }
             .background(Self.wallInk)
-            .toolbarBackground(Self.wallInk, for: .navigationBar)
-            .toolbarBackgroundVisibility(pastHead ? .visible : .hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             // The head and the wall under the bar are deep ink in both schemes.
             .statusBarInk(on: .dark)

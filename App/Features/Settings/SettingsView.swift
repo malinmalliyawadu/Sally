@@ -82,7 +82,7 @@ struct SettingsView: View {
             }
             .foregroundStyle(Color.textPrimary)
             .scrollContentBackground(.hidden)
-            .scrollEdgeBacking()
+            .softScrollEdges()
             .background(Color.ground)
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {

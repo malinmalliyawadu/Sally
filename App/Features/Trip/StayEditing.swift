@@ -25,7 +25,6 @@ struct StayNoteSheet: View {
                 .background(Color.ground)
                 .navigationTitle(stay.name.isEmpty ? "Note" : stay.name)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(Color.ground, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }
@@ -88,7 +87,7 @@ struct StayPlacePicker: View {
                 .padding(Space.screen)
             }
             .background(Color.ground)
-            .scrollEdgeBacking()
+            .softScrollEdges()
             .navigationTitle("Which camp?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

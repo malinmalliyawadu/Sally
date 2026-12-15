@@ -51,6 +51,8 @@ struct StayView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .softScrollEdges()
+            .scrollEdgeEffectHidden(!pastArt, for: .top)
             .ignoresSafeArea(edges: .top)
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.contentOffset.y > artHeight - outer.safeAreaInsets.top
@@ -61,8 +63,6 @@ struct StayView: View {
         .background(Color.ground)
         .navigationTitle(pastArt ? stay.name : "")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Color.ground, for: .navigationBar)
-        .toolbarBackgroundVisibility(pastArt ? .visible : .hidden, for: .navigationBar)
         .toolbarColorScheme(pastArt ? nil : (light.isDark ? .dark : .light), for: .navigationBar)
         .toolbarVisibility(.visible, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)

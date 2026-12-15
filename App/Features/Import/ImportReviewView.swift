@@ -33,14 +33,14 @@ struct ImportReviewView: View {
             .padding(.bottom, Space.xl)
         }
         .scrollIndicators(.hidden)
-        .scrollEdgeBacking()
+        .softScrollEdges()
         .onAppear {
             #if DEBUG
             if LaunchOptions.current.scrollTo == "notes" { proxy.scrollTo("notes", anchor: .bottom) }
             #endif
         }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             BottomBar {
                 InkButton(
                     counts.total == 0 ? "Choose a list to import" : "Import \(counts.total.formatted()) \(counts.total == 1 ? "place" : "places")",

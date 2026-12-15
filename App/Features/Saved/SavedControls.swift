@@ -1,19 +1,17 @@
 import SallyCore
 import SwiftUI
 
-/// The top of Your places: search, how far to look, which list, and how many that leaves.
+/// The top of Your places, under the search field in the navigation bar: how far to look,
+/// which list, and how many that leaves.
 struct SavedControls: View {
     let listing: SavedListing
     @Binding var scope: SavedScope
     @Binding var list: String?
     @Binding var query: String
-    var focus: FocusState<Bool>.Binding
 
     var body: some View {
         if listing.totalCount > 0 {
             VStack(alignment: .leading, spacing: Space.xs) {
-                SavedSearchField(text: $query, focus: focus)
-                    .padding(.top, Space.sm)
                 if query.isEmpty {
                     chipRow {
                         ForEach(SavedScope.allCases) { option in
@@ -34,6 +32,7 @@ struct SavedControls: View {
                 countLine
                     .padding(.top, Space.xxs)
             }
+            .padding(.top, Space.sm)
         }
     }
 
@@ -69,47 +68,6 @@ struct SavedControls: View {
         case .newZealand: return "\(noun)\(inList) in New Zealand"
         case .everywhere: return "\(noun)\(inList), nearest first"
         }
-    }
-}
-
-/// Search within Your places: a quiet raised field with a clear button.
-struct SavedSearchField: View {
-    @Binding var text: String
-    var focus: FocusState<Bool>.Binding
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        HStack(spacing: Space.xs) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.textSecondary)
-                .accessibilityHidden(true)
-            TextField(typeSize.isAccessibilitySize ? "Search yours" : "Search names, notes and tags", text: $text)
-                .accessibilityLabel("Search your places, notes and tags")
-                .focused(focus)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .foregroundStyle(Color.textPrimary)
-            if !text.isEmpty {
-                Button {
-                    text = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Color.textSecondary)
-                        .frame(width: 32, height: HitTarget.minimum)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
-                .transition(.opacity)
-            }
-        }
-        .font(.body)
-        .padding(.leading, Space.sm)
-        .padding(.trailing, Space.xxs)
-        .frame(minHeight: HitTarget.minimum)
-        .background(Color.panel, in: .capsule)
-        .overlay(Capsule().strokeBorder(Color.rule, lineWidth: 1))
-        .animation(Motion.change, value: text.isEmpty)
     }
 }
 

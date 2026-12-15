@@ -185,8 +185,8 @@ private struct ImportExplainer: View {
             .padding(.bottom, Space.xl)
         }
         .scrollIndicators(.hidden)
-        .scrollEdgeBacking()
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .softScrollEdges()
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             BottomBar {
                 InkButton("Choose files", systemImage: "folder", action: choose)
             }

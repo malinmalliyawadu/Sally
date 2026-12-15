@@ -256,10 +256,11 @@ struct LinkCard: View {
 }
 
 /// The pinned bottom area for a screen's primary action (Directions, Choose files, Import):
-/// solid surface with a rule, so content scrolls cleanly beneath it.
+/// no surface of its own. Pin it with `safeAreaBar`, so content scrolling beneath fades and
+/// blurs away under it with the system's soft scroll edge.
 ///
 /// ```swift
-/// .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar { GoButton(placeName: name) { ... } } }
+/// .safeAreaBar(edge: .bottom, spacing: 0) { BottomBar { GoButton(placeName: name) { ... } } }
 /// ```
 struct BottomBar<Content: View>: View {
     @ViewBuilder let content: () -> Content
@@ -271,10 +272,6 @@ struct BottomBar<Content: View>: View {
         .padding(.horizontal, Space.screen)
         .padding(.top, Space.sm)
         .padding(.bottom, Space.xs)
-        .background(Color.ground)
-        .overlay(alignment: .top) {
-            Rectangle().fill(Color.rule).frame(height: 1)
-        }
     }
 }
 

@@ -40,7 +40,7 @@ struct CategoryListView: View {
             .padding(.bottom, Space.xl)
         }
         .scrollIndicators(.hidden)
-        .scrollEdgeBacking()
+        .softScrollEdges()
         .background(Color.ground)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showDieselLog) { DieselLogView() }

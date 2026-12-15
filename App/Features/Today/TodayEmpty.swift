@@ -118,7 +118,7 @@ struct QuietPoster: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(Space.md)
                         .background(stock.fill, in: .rect(cornerRadius: Radius.panel, style: .continuous))
-                    NeedsStrip(stock: stock, meters: { model.best(for: $0)?.distanceMeters }, action: openNeed)
+                    NeedsStrip(meters: { model.best(for: $0)?.distanceMeters }, action: openNeed)
                 }
                 .padding(.horizontal, Space.screen)
                 .padding(.bottom, Space.sm)

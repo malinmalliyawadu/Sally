@@ -29,8 +29,9 @@ enum DetailArt: Hashable {
 /// 2. Everything else, on the quiet ground, in `content`.
 /// 3. The `bottom` bar, pinned: the one flame Directions button.
 ///
-/// The navigation bar is clear over the art, so the back button sits on it, and turns to
-/// ground with the name once the art has scrolled away.
+/// The navigation bar is clear over the art, so the back button sits on it. Once the art has
+/// scrolled away the name comes into the bar and the content fades and blurs away under it;
+/// over the art there is no edge at all.
 struct DetailScaffold<Content: View, Bottom: View>: View {
     let name: String
     /// What it is and where, under the name: "Waterfall, Taupō".
@@ -61,11 +62,9 @@ struct DetailScaffold<Content: View, Bottom: View>: View {
         }
         .background(Color.ground)
         .barTitle(pastArt ? name : "")
-        .toolbarBackground(Color.ground, for: .navigationBar)
-        .toolbarBackgroundVisibility(pastArt ? .visible : .hidden, for: .navigationBar)
         .toolbarColorScheme(pastArt ? nil : artScheme, for: .navigationBar)
         .statusBarInk(on: pastArt ? nil : artScheme)
-        .safeAreaInset(edge: .bottom, spacing: 0, content: bottom)
+        .safeAreaBar(edge: .bottom, spacing: 0, content: bottom)
         .task(id: art) { await measurePhoto() }
     }
 
@@ -83,6 +82,8 @@ struct DetailScaffold<Content: View, Bottom: View>: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .softScrollEdges()
+            .scrollEdgeEffectHidden(!pastArt, for: .top)
             .ignoresSafeArea(edges: .top)
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.contentOffset.y > artHeight - topInset

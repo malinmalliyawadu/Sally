@@ -39,7 +39,7 @@ struct PlacesToCheckView: View {
             .padding(.bottom, Space.xl)
         }
         .scrollIndicators(.hidden)
-        .scrollEdgeBacking()
+        .softScrollEdges()
         .background(Color.ground)
         .barTitle("Places to check")
         .toolbar {
