@@ -1,0 +1,668 @@
+// Sally's land: the poster painter and the relief map.
+//
+// This is Metal Shading Language source, compiled at run time with
+// MTLDevice.makeLibrary(source:) because the build machine has no offline Metal toolchain.
+// It is bundled as a resource (Land.msl) and read by LandEngine. The Mac render harness in
+// the land agent's scratch folder compiles the same file.
+//
+// Everything is in grid units: Web Mercator zoom 9 pixels over New Zealand (x east, y south),
+// heights in exaggerated grid units (metres * zScale). Every pixel is one flat ink: shading
+// and distance are stepped, never blended; edges are smoothed by supersampling (posters) or
+// by analytic coverage over one pixel (the map).
+
+#include <metal_stdlib>
+using namespace metal;
+
+// MARK: - Shared
+
+constexpr sampler linearMip(filter::linear, mip_filter::linear, address::clamp_to_edge);
+
+struct FullscreenOut { float4 position [[position]]; float2 uv; };
+
+vertex FullscreenOut fullscreen_vs(uint vid [[vertex_id]]) {
+    FullscreenOut o;
+    float2 q = float2((vid << 1) & 2, vid & 2);
+    o.uv = q;
+    o.position = float4(q * 2 - 1, 0, 1);
+    return o;
+}
+
+static float2 gridSize(texture2d<float> t) { return float2(t.get_width(), t.get_height()); }
+
+/// Bilinear height in metres (raw texture units times scale) at a mip level.
+static float heightAt(texture2d<float> H, float2 p, float lod, float scale) {
+    return H.sample(linearMip, p / gridSize(H), level(lod)).r * scale;
+}
+
+/// Bicubic B-spline height at a mip level: smooth enough that flat bands get clean edges.
+static float heightSmooth(texture2d<float> H, float2 p, float lod, float scale) {
+    float L = floor(lod);
+    float s = exp2(L);
+    float2 sz = gridSize(H) / s;
+    float2 q = p / s - 0.5;
+    float2 f = fract(q);
+    q -= f;
+    float2 f2 = f * f, f3 = f2 * f;
+    float2 w0 = (1 - f) * (1 - f) * (1 - f) / 6;
+    float2 w1 = (4 - 6 * f2 + 3 * f3) / 6;
+    float2 w2 = (1 + 3 * f + 3 * f2 - 3 * f3) / 6;
+    float2 w3 = f3 / 6;
+    float2 g0 = w0 + w1, g1 = w2 + w3;
+    float2 a = q - 1 + w1 / g0 + 0.5;
+    float2 b = q + 1 + w3 / g1 + 0.5;
+    float v = g0.y * (g0.x * H.sample(linearMip, float2(a.x, a.y) / sz, level(L)).r
+                    + g1.x * H.sample(linearMip, float2(b.x, a.y) / sz, level(L)).r)
+            + g1.y * (g0.x * H.sample(linearMip, float2(a.x, b.y) / sz, level(L)).r
+                    + g1.x * H.sample(linearMip, float2(b.x, b.y) / sz, level(L)).r);
+    return v * scale;
+}
+
+/// Signed distance to the nearest water edge in grid units, positive inside water.
+/// Outside the grid is open sea.
+static float waterDistance(texture2d<float> W, float2 p, float lod) {
+    float2 sz = gridSize(W);
+    if (p.x < 0.5 || p.y < 0.5 || p.x > sz.x - 0.5 || p.y > sz.y - 0.5) return 8;
+    return (W.sample(linearMip, p / sz, level(lod)).r * 255.0 - 128.0) / 16.0;
+}
+
+static bool insideGrid(texture2d<float> H, float2 p) {
+    float2 sz = gridSize(H);
+    return p.x >= 1 && p.y >= 1 && p.x <= sz.x - 1 && p.y <= sz.y - 1;
+}
+
+static float hash21(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+static float noise2(float2 p) {
+    float2 i = floor(p), f = fract(p);
+    f = f * f * (3 - 2 * f);
+    return mix(mix(hash21(i), hash21(i + float2(1, 0)), f.x),
+               mix(hash21(i + float2(0, 1)), hash21(i + 1), f.x), f.y);
+}
+static float fbm(float2 p) {
+    return noise2(p) * .5 + noise2(p * 2.1 + 7) * .28 + noise2(p * 4.3 + 3) * .15 + noise2(p * 8.7) * .07;
+}
+
+// MARK: - Poster
+
+struct PosterUniforms {
+    float4 eye;          // xyz camera position; w: metres per grid unit at the subject
+    float4 forward;      // xyz
+    float4 right;        // xyz
+    float4 up;           // xyz
+    float4 sun;          // xyz direction to the sun (or moon); w: light strength 0...1
+    float4 frame;        // x,y render size in pixels; z tan(half vertical fov); w zScale (grid units per metre)
+    float4 misc;         // x layer (1 sky, 2 land); y exaggeration; z height scale (texture unit to metres); w seed
+    float4 sky;          // x horizon fraction from the top; y wobble amplitude (fraction of height); z stars (0/1); w render scale (pixels per point)
+    float4 bands;        // band edges as fractions of the horizon line: x, y, z; w unused
+    float4 skyInk[4];    // top to horizon
+    float4 waterInk, waterLit, snowLit, snowShade, mist, starInk;
+    float4 lit[4];       // lowland, bush, tussock, rock
+    float4 shade[4];
+    float4 mistSteps;    // aerial steps: mix amounts for bands 1...4
+    float4 mistRanges;   // km boundaries of the first four distance steps
+    float4 cloudInk;
+    float4 skyShape;     // x style (0 long wavy bands, 1 broad arcs, 2 flat stacked clouds); y arc centre x fraction;
+                         // z lowest cloud top, fraction from the top; w highest cloud top (below the title zone)
+    float4 clouds[4];    // laid out on the CPU: x centre px, y base px, length px, body thickness px (0: none)
+};
+
+/// One long flat-bottomed cloud: a body with rounded ends and two or three broad humps of
+/// different sizes on its top, staggered along it. `base` is the middle of the flat bottom.
+/// Returns signed distance in pixels (negative inside). Must match `PosterClouds.height`.
+static float cloudShape(float2 q, float2 base, float len, float th, float seed) {
+    // The body: a long capsule whose bottom is cut flat.
+    float2 c = base - float2(0, th * 0.5);
+    float2 a = c - float2(len * 0.5 - th * 0.5, 0), b = c + float2(len * 0.5 - th * 0.5, 0);
+    float2 pa = q - a, ba = b - a;
+    float h = saturate(dot(pa, ba) / dot(ba, ba));
+    float d = length(pa - ba * h) - th * 0.5;
+    // Humps: broad overlapping domes, a big one (its top about 2.5 body thicknesses up), a
+    // middle and often a small one, in a shuffled order. Together they cover most of the length.
+    int count = hash21(float2(seed, 5.3)) > 0.4 ? 3 : 2;
+    float sizes[3] = { 2.6, 1.9, 1.4 };
+    int first = int(hash21(float2(seed, 7.9)) * 3) % 3;
+    for (int k = 0; k < count; k++) {
+        float r = th * sizes[(first + k) % 3];
+        float slot = (float(k) + 0.5) / float(count) + (hash21(float2(seed, float(k) + 1.3)) - 0.5) * 0.12;
+        float x = -len * 0.5 + r * 0.85 + (len - r * 1.7) * saturate(slot);
+        float2 lc = float2(c.x + x, c.y - th * 0.5 + r * 0.42);
+        d = min(d, length(q - lc) - r);
+    }
+    // Flat bottom.
+    d = max(d, q.y - base.y);
+    return d;
+}
+
+/// The banded sky at a pixel, with analytic coverage across each band edge.
+static float3 posterSky(float2 pixel, constant PosterUniforms& u) {
+    float W = u.frame.x, H = u.frame.y;
+    float fy = pixel.y / H;                      // 0 at the top
+    float fx = pixel.x / W;
+    float hy = u.sky.x;
+    float A = u.sky.y;
+    float seed = u.misc.w;
+    int style = int(u.skyShape.x + 0.5);
+    float3 col = u.skyInk[0].rgb;
+    for (int i = 0; i < 3; i++) {
+        float k = u.bands[i];
+        float d;
+        if (style == 1) {
+            // Broad arcs: rings about a point just under the horizon line, bending down at the sides.
+            float2 centre = float2(u.skyShape.y * W, hy * 1.05 * H);
+            float radius = (1.05 - k) * hy * H;
+            float stretch = 1.35;                 // flatter than a circle
+            float2 v = pixel - centre;
+            d = radius - length(float2(v.x / stretch, v.y));
+        } else {
+            float phase = seed * 6.2831 + float(i) * 1.7;
+            float amp = style == 2 ? A * 0.35 : A;
+            float wob = sin(fx * 3.1 + phase) * 0.62 + sin(fx * 7.3 + phase * 1.9) * 0.24 + sin(fx * 1.3 - phase) * 0.3;
+            float edge = hy * k + amp * wob;
+            d = (fy - edge) * H;                  // pixels below the edge
+        }
+        float c = saturate(d + 0.5);
+        col = mix(col, u.skyInk[i + 1].rgb, c);
+    }
+    // Two to four long flat clouds, laid out on the CPU so they never overlap each other or
+    // cross the sun or moon.
+    for (int k = 0; k < 4; k++) {
+        float4 cl = u.clouds[k];
+        if (cl.w <= 0) continue;
+        float d = cloudShape(pixel, cl.xy, cl.z, cl.w, float(k) * 7.31 + seed * 31);
+        col = mix(col, u.cloudInk.rgb, saturate(0.5 - d));
+    }
+    if (u.sky.z > 0.5) {
+        // Stars: a few flat dots in the upper sky, on a jittered lattice in points.
+        float pt = u.sky.w;
+        float2 q = pixel / pt;
+        float cell = 46;
+        float2 id = floor(q / cell);
+        float r = hash21(id + seed * 13.1);
+        if (r > 0.62) {
+            float2 centre = (id + 0.15 + 0.7 * float2(hash21(id + 3.3), hash21(id + 7.7))) * cell;
+            float radius = 0.7 + 0.9 * hash21(id + 11.1);
+            float d = length(q - centre) - radius;
+            // Only between the title zone and the horizon, never behind letters.
+            float top = u.skyShape.z * H / pt, limit = u.skyShape.w * H / pt;
+            if (centre.y - radius > top && centre.y < limit) col = mix(col, u.starInk.rgb, saturate(0.5 - d * pt));
+        }
+    }
+    return col;
+}
+
+// The poster's ray cast. The land is the bilinear surface through the height texels (texel
+// centres at whole q = p - 0.5), less the earth's curvature. A pyramid of maximum heights
+// (`heightMax`, cells of 4 texels at level 0, doubling per level) lets a ray skip everything it
+// clears; inside one texel cell the surface along the ray is a quadratic, so the crossing is
+// solved exactly. No step can jump a crest, however thin or however far, and a grazing ray over
+// the sea meets the curved water exactly, so the sea horizon is level.
+
+constant float kMaxCell = 4.0;
+constant int kMaxTop = 5;
+
+static float cellExit(float2 q0, float2 dq, float2 cell, float size) {
+    float2 lo = cell * size, hi = lo + size;
+    float tx = dq.x > 1e-9 ? (hi.x - q0.x) / dq.x : (dq.x < -1e-9 ? (lo.x - q0.x) / dq.x : 1e9);
+    float ty = dq.y > 1e-9 ? (hi.y - q0.y) / dq.y : (dq.y < -1e-9 ? (lo.y - q0.y) / dq.y : 1e9);
+    return min(tx, ty);
+}
+
+/// Bilinear height through the texels in raw texture units (0...1), full precision.
+static float texelHeight(texture2d<float> H, float2 q) {
+    float2 i = floor(q), f = q - i;
+    int2 sz = int2(H.get_width(), H.get_height());
+    int2 a = clamp(int2(i), int2(0), sz - 1), b = clamp(int2(i) + 1, int2(0), sz - 1);
+    float h00 = H.read(uint2(a.x, a.y)).r, h10 = H.read(uint2(b.x, a.y)).r;
+    float h01 = H.read(uint2(a.x, b.y)).r, h11 = H.read(uint2(b.x, b.y)).r;
+    return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
+}
+
+/// The first crossing in [t0, t1] (one max cell), texel cell by texel cell. K turns raw
+/// texture units into exaggerated grid units; ground = K * bilinear - curve * t^2.
+static bool crossCells(texture2d<float> H, float3 o, float3 d, float2 q0, float K, float curve,
+                       float t0, float t1, thread float& hitT) {
+    int2 sz = int2(H.get_width(), H.get_height());
+    float s = t0;
+    for (int k = 0; k < 16 && s < t1; k++) {
+        float2 ci = floor(q0 + d.xy * (s + 1e-3));
+        float s1 = max(min(cellExit(q0, d.xy, ci, 1.0), t1), s + 1e-3);
+        int2 a = clamp(int2(ci), int2(0), sz - 1), b = clamp(int2(ci) + 1, int2(0), sz - 1);
+        float h00 = H.read(uint2(a.x, a.y)).r, h10 = H.read(uint2(b.x, a.y)).r;
+        float h01 = H.read(uint2(a.x, b.y)).r, h11 = H.read(uint2(b.x, b.y)).r;
+        float e1 = h10 - h00, e2 = h01 - h00, e3 = h00 - h10 - h01 + h11;
+        float2 f = q0 + d.xy * s - ci;
+        float B0 = h00 + e1 * f.x + e2 * f.y + e3 * f.x * f.y;
+        float B1 = e1 * d.x + e2 * d.y + e3 * (f.x * d.y + f.y * d.x);
+        float B2 = e3 * d.x * d.y;
+        // Clearance of the ray over the ground, sigma = t - s: c0 + c1 sigma + c2 sigma^2.
+        float c0 = o.z + d.z * s + curve * s * s - K * B0;
+        float c1 = d.z + 2 * curve * s - K * B1;
+        float c2 = curve - K * B2;
+        float span = s1 - s;
+        if (c0 <= 0) { hitT = s; return true; }
+        float x = -1;
+        if (c2 > 0) {
+            float v = -c1 / (2 * c2);
+            if (v > 0 && v < span && c0 + v * (c1 + v * c2) <= 0) x = v;
+        }
+        if (x < 0 && c0 + span * (c1 + span * c2) <= 0) x = span;
+        if (x >= 0) {
+            // One sign change in (0, x]: halve to well under a texel of a pixel.
+            float lo = 0, hi = x;
+            for (int j = 0; j < 18; j++) {
+                float m = (lo + hi) * 0.5;
+                if (c0 + m * (c1 + m * c2) <= 0) hi = m; else lo = m;
+            }
+            hitT = s + hi;
+            return true;
+        }
+        s = s1;
+    }
+    return false;
+}
+
+/// Smooth height for the poster's shading, blended between mip levels so the edges of flat
+/// bands (snow, rock, light) never jump where the level changes with distance.
+static float posterSmooth(texture2d<float> H, float2 p, float lod, float scale) {
+    float L = floor(lod), f = lod - L;
+    float a = heightSmooth(H, p, L, scale);
+    return f < 0.01 ? a : mix(a, heightSmooth(H, p, L + 1, scale), f);
+}
+
+fragment float4 poster_fs(FullscreenOut in [[stage_in]],
+                          constant PosterUniforms& u [[buffer(0)]],
+                          texture2d<float> H [[texture(0)]],
+                          texture2d<float> W [[texture(1)]],
+                          texture2d<float> M [[texture(2)]]) {
+    float2 pixel = float2(in.uv.x, 1 - in.uv.y) * u.frame.xy;
+    if (u.misc.x < 1.5) return float4(posterSky(pixel, u), 1);
+
+    float2 ndc = float2(in.uv.x * 2 - 1, in.uv.y * 2 - 1);
+    float aspect = u.frame.x / u.frame.y;
+    float tanV = u.frame.z;
+    float3 d = normalize(u.forward.xyz + u.right.xyz * ndc.x * tanV * aspect + u.up.xyz * ndc.y * tanV);
+    float3 o = u.eye.xyz;
+    float zs = u.frame.w;
+    float mpp = u.eye.w;
+    float hScale = u.misc.z;
+    float exag = u.misc.y;
+    float K = hScale * zs;
+    // Earth curvature with standard refraction, in exaggerated units per (grid unit)^2.
+    float curve = max(mpp * mpp / (2 * 6371000.0 * 1.15) * zs, 1e-12);
+    float2 q0 = o.xy - 0.5;
+
+    float zmax = 3900 * zs;
+    float t = 0.02;
+    if (o.z > zmax) {
+        if (d.z >= 0) return float4(0);
+        t = (o.z - zmax) / -d.z;
+    }
+    const float maxT = 1500.0;
+    float pixelAngle = tanV * 2 / u.frame.y;
+    // An eye that starts inside a hill (the composer reads a coarser field) looks out through it
+    // rather than at its inside.
+    for (int i = 0; i < 400; i++) {
+        float3 p = o + d * t;
+        if (p.z - (K * texelHeight(H, q0 + d.xy * t) - curve * t * t) >= 0) break;
+        t += 0.02 + t * 0.01;
+    }
+    bool hit = false, escaped = false;
+    int level = 0;
+    int topLevel = min(kMaxTop, int(M.get_num_mip_levels()) - 1);
+    for (int i = 0; i < 1600; i++) {
+        if (t > maxT) break;
+        float z = o.z + d.z * t;
+        if (z > zmax && d.z > 0) { escaped = true; break; }
+        float size = kMaxCell * exp2(float(level));
+        float2 cell = floor((q0 + d.xy * (t + 1e-3)) / size);
+        if (any(cell < 0) || cell.x >= M.get_width(level) || cell.y >= M.get_height(level)) break;
+        float te = max(cellExit(q0, d.xy, cell, size), t + 1e-3);
+        float top = M.read(uint2(cell), uint(level)).r * K;
+        // The ray's lowest clearance over the curved earth in [t, te]: z + curve t^2 is convex.
+        float tm = clamp(-d.z / (2 * curve), t, te);
+        if (o.z + d.z * tm + curve * tm * tm > top) {
+            t = te;
+            level = min(level + 1, topLevel);
+            continue;
+        }
+        if (level > 0) { level--; continue; }
+        float th;
+        if (crossCells(H, o, d, q0, K, curve, t, te, th)) { hit = true; t = th; break; }
+        t = te;
+    }
+    if (!hit && !escaped) {
+        // Off the grid, or out of reach: the open sea, a sphere through sea level.
+        float disc = d.z * d.z - 4 * curve * o.z;
+        if (disc >= 0) {
+            float ts = (-d.z - sqrt(disc)) / (2 * curve);
+            if (ts > 0) { hit = true; t = max(ts, t); }
+        }
+    }
+    if (!hit) return float4(0);
+    float3 p = o + d * t;
+    float foot = max(t * pixelAngle, 1e-4);
+    float lod = clamp(log2(max(foot * 1.2, 1.0)), 0.0, 7.0);
+    float e = max(0.75, foot * 1.5);
+    float h0 = posterSmooth(H, p.xy, lod, hScale);
+    float hx = (posterSmooth(H, p.xy + float2(e, 0), lod, hScale) - posterSmooth(H, p.xy - float2(e, 0), lod, hScale)) * zs / (2 * e);
+    float hy = (posterSmooth(H, p.xy + float2(0, e), lod, hScale) - posterSmooth(H, p.xy - float2(0, e), lod, hScale)) * zs / (2 * e);
+    float3 n = normalize(float3(-hx, -hy, 1));
+    float3 sd = normalize(u.sun.xyz);
+    float km = t * mpp / 1000;
+    float2 gp = p.xy;
+    float nz = fbm(gp * .22), nf = fbm(gp * 1.3 + 9);
+
+    float wd = waterDistance(W, p.xy, max(lod - 1, 0.0));
+    bool inGrid = insideGrid(H, p.xy);
+    float3 col;
+    // Water lies flat: raised ground under the mask's soft edge is shore, not water.
+    if (!inGrid || (wd > 0 && n.z > 0.97) || h0 < 0.6) {
+        col = u.waterInk.rgb;
+        // Shallows: a lighter flat band along the shore, so a lake or the sea is never one slab.
+        float shelf = max(0.9, foot * 1.2) * (1.6 + nz * 1.4);
+        if (inGrid && wd > 0 && wd < shelf) col = mix(u.waterInk.rgb, u.waterLit.rgb, 0.3);
+        // Long flat lenses of wind on open water, nearer ones larger.
+        else if (noise2(float2((p.x * 0.6 + p.y * 0.2) * 0.35, km * 2.2 / (1 + km * 0.08))) > 0.7) col = mix(u.waterInk.rgb, u.waterLit.rgb, 0.16);
+        // Flat strokes of light on water toward the sun (or moon).
+        float3 r = reflect(d, float3(0, 0, 1));
+        float2 rh = normalize(r.xy), sh2 = normalize(sd.xy + 1e-5);
+        float az = acos(clamp(dot(rh, sh2), -1.0, 1.0)) * 57.3;
+        float stripe = noise2(float2(p.x * 1.1 + p.y * .3, km * 12 / (1 + km * .12)));
+        float window = 7 + 14 * u.sun.w;
+        if (u.sun.w > 0.6 && sd.z > -0.05 && az < window + stripe * 10 && stripe > .5) col = u.waterLit.rgb;
+    } else {
+        // Cast shadow toward the light.
+        float lit = 1;
+        if (sd.z > 0) {
+            float3 q = float3(p.xy, h0 * zs + 0.02);
+            float s = 0.3;
+            for (int i = 0; i < 64; i++) {
+                float3 r = q + sd * s;
+                if (r.z > zmax) break;
+                if (heightAt(H, r.xy, max(lod, 0.5), hScale) * zs > r.z) { lit = 0; break; }
+                s = s * 1.09 + 0.12;
+            }
+        } else {
+            lit = 0;
+        }
+        float ndl = dot(n, sd);
+        float slope = 1 - n.z;
+        bool L = ndl * lit > 0.30;
+        float snow = h0 + (nz - .5) * 700 - slope * 900 / max(exag, 1.0);
+        int c = snow > 2050 ? -1
+              : (h0 + (nz - .5) * 500 > 1250 ? 3
+              : (slope * 3.0 / max(exag * 0.7, 1.0) + nz * .9 + nf * .25 > .80 ? 1
+              : (h0 + (nz - .5) * 300 > 620 ? 2 : 0)));
+        float lt = ndl * lit;
+        if (c < 0) col = L ? u.snowLit.rgb : u.snowShade.rgb;
+        else {
+            // Three flat tones per surface: shade, a half tone, and full light. Big faces break
+            // into steps instead of one slab.
+            col = lt > 0.52 ? u.lit[c].rgb : (lt > 0.24 ? mix(u.lit[c].rgb, u.shade[c].rgb, 0.5) : u.shade[c].rgb);
+        }
+        // Lowland in the lit near distance is a patchwork: some paddocks take the tussock ink.
+        if (c == 0 && L && km < u.mistRanges.y && fbm(gp * 2.6 + 4.1) > 0.6) col = u.lit[2].rgb;
+        // Near faces carry scrub: clumps of bush ink, so a big slope is never one slab.
+        if (c >= 0 && c != 1 && km < u.mistRanges.x * 1.2 && fbm(gp * 5.0 + 2.3) > 0.62) col = lt > 0.24 ? u.lit[1].rgb : u.shade[1].rgb;
+    }
+    // Aerial distance in flat steps, with ragged edges.
+    float dk = km * (1 + (nz - .5) * 0.22);
+    float4 R = u.mistRanges;
+    int band = dk < R.x ? 0 : dk < R.y ? 1 : dk < R.z ? 2 : dk < R.w ? 3 : 4;
+    if (band > 0) col = mix(col, u.mist.rgb, u.mistSteps[band - 1]);
+    return float4(col, 1);
+}
+
+// MARK: - Relief map
+
+struct MapUniforms {
+    float4x4 viewProjection;
+    float4x4 inverseViewProjection;
+    float4 eye;          // xyz camera; w zScale
+    float4 sun;          // xyz direction to the light (map light, high and from the north-west)
+    float4 grid;         // x,y mesh columns and rows; z base plane height (exaggerated units); w height scale (texture to metres)
+    float4 view;         // x,y drawable size in pixels; z pixels per point; w contour step metres
+    float4 margins;      // ndc extents of the mesh: x left/right, y top, z bottom; w angle of one mesh cell (radians)
+    float4 waterInk, waterEdge, snowLit, snowShade;
+    float4 lit[4];
+    float4 shade[4];
+    float4 heights;      // band thresholds in metres: x, y, z, w (snow)
+    float4 paper;        // contour light edge tint: rgb, a amount
+    float4 contourShade; // x: darkening of the paper shadow; y: on or off; z,w unused
+};
+
+struct MapVertexOut {
+    float4 position [[position]];
+    float3 world;
+};
+
+/// The mesh is a grid in screen space, cast onto the base plane and lifted by the land:
+/// detail follows the screen, so every zoom gets the same density.
+vertex MapVertexOut map_vs(uint vid [[vertex_id]],
+                           constant MapUniforms& u [[buffer(0)]],
+                           texture2d<float> H [[texture(0)]]) {
+    uint cols = uint(u.grid.x), rows = uint(u.grid.y);
+    // Triangle list over (cols-1) x (rows-1) cells, six vertices each.
+    uint cell = vid / 6, corner = vid % 6;
+    uint cx = cell % (cols - 1), cy = cell / (cols - 1);
+    uint2 offsets[6] = { uint2(0, 0), uint2(1, 0), uint2(0, 1), uint2(1, 0), uint2(1, 1), uint2(0, 1) };
+    uint2 ij = uint2(cx, cy) + offsets[corner];
+    float fx = float(ij.x) / float(cols - 1);
+    float fy = float(ij.y) / float(rows - 1);
+    float2 ndc = float2(mix(-u.margins.x, u.margins.x, fx), mix(-u.margins.z, u.margins.y, fy));
+    float4 nearP = u.inverseViewProjection * float4(ndc, 0, 1);
+    float4 farP = u.inverseViewProjection * float4(ndc, 1, 1);
+    float3 a = nearP.xyz / nearP.w, b = farP.xyz / farP.w;
+    float3 dir = b - a;
+    float base = u.grid.z;
+    float t = dir.z < -1e-6 ? (base - a.z) / dir.z : 1e7;
+    float3 g = a + dir * clamp(t, 0.0, 1e7);
+    // Footprint of one cell on the ground sets the level of detail.
+    float lod = clamp(log2(max(length(a - g) * u.margins.w, 1e-3)), 0.0, 8.0);
+    float h = 0;
+    if (insideGrid(H, g.xy)) h = max(heightAt(H, g.xy, lod, u.grid.w), 0.0);
+    float3 w = float3(g.xy, h * u.eye.w);
+    MapVertexOut o;
+    o.position = u.viewProjection * float4(w, 1);
+    o.world = w;
+    return o;
+}
+
+/// Coverage of "value above threshold" over one pixel, from the value's screen derivative.
+static float above(float value, float threshold, float width) {
+    return saturate((value - threshold) / max(width, 1e-5) + 0.5);
+}
+
+fragment float4 map_fs(MapVertexOut in [[stage_in]],
+                       constant MapUniforms& u [[buffer(0)]],
+                       texture2d<float> H [[texture(0)]],
+                       texture2d<float> W [[texture(1)]]) {
+    float2 p = in.world.xy;
+    float2 dp = fwidth(p);
+    float foot = max(max(dp.x, dp.y), 1e-4);       // grid units per pixel
+    float lod = clamp(log2(max(foot * 1.2, 1e-4)), 0.0, 8.0);
+    float hs = u.grid.w;
+    float zs = u.eye.w;
+
+    float wd = waterDistance(W, p, max(lod - 1.0, 0.0));
+    float wdw = fwidth(wd);
+    float waterCover = above(wd, 0, wdw);
+    if (!insideGrid(H, p)) waterCover = 1;
+
+    // Land: hypsometric bands from a smoothed surface, broad light, paper layers.
+    float l2 = lod + 1.0;
+    float hSm = max(heightSmooth(H, p, l2, hs), 0.0);
+    float hw = fwidth(hSm);
+    float4 th = u.heights;
+
+    float e2 = max(2.0, foot * 3);
+    float ax = (heightSmooth(H, p + float2(e2, 0), l2, hs) - heightSmooth(H, p - float2(e2, 0), l2, hs)) * zs / (2 * e2);
+    float ay = (heightSmooth(H, p + float2(0, e2), l2, hs) - heightSmooth(H, p - float2(0, e2), l2, hs)) * zs / (2 * e2);
+    float3 n2 = normalize(float3(-ax * 1.6, -ay * 1.6, 1));
+    float3 sd = normalize(u.sun.xyz);
+    float light = dot(n2, sd) - sd.z * 0.80;
+    float litCover = above(light, 0, fwidth(light));
+
+    float3 litCol = u.lit[0].rgb, shadeCol = u.shade[0].rgb;
+    float c1 = above(hSm, th.x, hw), c2 = above(hSm, th.y, hw), c3 = above(hSm, th.z, hw), c4 = above(hSm, th.w, hw);
+    litCol = mix(litCol, u.lit[1].rgb, c1);     shadeCol = mix(shadeCol, u.shade[1].rgb, c1);
+    litCol = mix(litCol, u.lit[2].rgb, c2);     shadeCol = mix(shadeCol, u.shade[2].rgb, c2);
+    litCol = mix(litCol, u.lit[3].rgb, c3);     shadeCol = mix(shadeCol, u.shade[3].rgb, c3);
+    litCol = mix(litCol, u.snowLit.rgb, c4);    shadeCol = mix(shadeCol, u.snowShade.rgb, c4);
+    float3 col = mix(shadeCol, litCol, litCover);
+
+    if (u.contourShade.y > 0.5) {
+        // Paper layers: a shadow strip just below each contour on the side away from the
+        // light, and a pale edge on the lit side, both a fixed width on screen.
+        float step = u.view.w;
+        float h0 = heightSmooth(H, p, lod, hs);
+        float2 sun2 = normalize(sd.xy + 1e-5);
+        float2 off = sun2 * max(foot * 5, 0.10);
+        float h1 = heightSmooth(H, p + off, lod, hs);
+        float2 off2 = -sun2 * max(foot * 1.6, 0.03);
+        float h2 = heightSmooth(H, p + off2, lod, hs);
+        float w0 = max(fwidth(h0), 1e-3), w1 = max(fwidth(h1), 1e-3), w2v = max(fwidth(h2), 1e-3);
+        float q0 = floor(h0 / step);
+        float shadow = 0, edge = 0;
+        for (int k = 0; k < 2; k++) {
+            float c = (q0 + float(k)) * step;
+            if (c <= 0) continue;
+            shadow = max(shadow, saturate((c - h0) / w0 + 0.5) * saturate((h1 - c) / w1 + 0.5));
+            edge = max(edge, saturate((h0 - c) / w0 + 0.5) * saturate((c - h2) / w2v + 0.5));
+        }
+        col = mix(col, col * u.contourShade.x, shadow);
+        col = mix(col, mix(col, u.paper.rgb, u.paper.a), edge * (1 - shadow));
+    }
+
+    // Water with a pale shelf along every shore.
+    float shelf = min(max(2.0, foot * 1.5), 6.0);
+    float3 water = mix(u.waterEdge.rgb, u.waterInk.rgb, above(wd, shelf, wdw));
+    col = mix(col, water, waterCover);
+    return float4(col, 1);
+}
+
+// MARK: - Lines draped on the map
+
+struct LineSegment {
+    packed_float2 a;
+    packed_float2 b;
+    float along;         // distance from the start of its line to a, grid units
+    float kind;          // 0 state highway, 1 main road, 2 river, 3 trail
+};
+
+struct LineUniforms {
+    float4 width;        // half widths in pixels by kind: highway, road, river, trail
+    float4 casing;       // casing half widths in pixels by kind (0 = none)
+    float4 ink[4];       // core ink by kind
+    float4 casingInk[4]; // casing ink by kind
+    float4 dots;         // x dot period px; y dot radius px; z trail kind index; w lift (exaggerated units)
+};
+
+struct LineOut {
+    float4 position [[position]];
+    float2 local [[center_no_perspective]];   // x along the segment in px from a; y across in px
+    float length [[flat]];
+    float along [[center_no_perspective]];    // px from the start of the line
+    float kind [[flat]];
+};
+
+vertex LineOut line_vs(uint vid [[vertex_id]], uint iid [[instance_id]],
+                       constant MapUniforms& u [[buffer(0)]],
+                       constant LineUniforms& lu [[buffer(1)]],
+                       const device LineSegment* segs [[buffer(2)]],
+                       texture2d<float> H [[texture(0)]]) {
+    LineSegment s = segs[iid];
+    int kind = int(s.kind);
+    float halfW = lu.width[kind] + lu.casing[kind] + 1.0;
+    float2 A = float2(s.a), B = float2(s.b);
+    float ha = insideGrid(H, A) ? max(heightAt(H, A, 1.5, u.grid.w), 0.0) : 0.0;
+    float hb = insideGrid(H, B) ? max(heightAt(H, B, 1.5, u.grid.w), 0.0) : 0.0;
+    float4 ca = u.viewProjection * float4(A, ha * u.eye.w + lu.dots.w, 1);
+    float4 cb = u.viewProjection * float4(B, hb * u.eye.w + lu.dots.w, 1);
+    float2 size = u.view.xy;
+    float2 sa = (ca.xy / max(ca.w, 1e-4) * 0.5 + 0.5) * size;
+    float2 sb = (cb.xy / max(cb.w, 1e-4) * 0.5 + 0.5) * size;
+    float2 dir = sb - sa;
+    float len = length(dir);
+    dir = len > 1e-4 ? dir / len : float2(1, 0);
+    float2 nrm = float2(-dir.y, dir.x);
+    // Quad corners: 0..3 as a strip, extended by half a width past each end for round caps.
+    uint c = vid;
+    float side = (c & 1) ? 1.0 : -1.0;
+    bool atB = c >= 2;
+    float2 base = atB ? sb : sa;
+    float ext = atB ? halfW : -halfW;
+    float2 pos = base + dir * ext + nrm * side * halfW;
+    float4 clip = atB ? cb : ca;
+    LineOut o;
+    float2 ndc = pos / size * 2 - 1;
+    o.position = float4(ndc * clip.w, clip.z, clip.w);
+    if (ca.w <= 0 || cb.w <= 0) o.position = float4(2, 2, 2, 1);
+    o.local = float2((atB ? len : 0.0) + ext, side * halfW);
+    o.length = len;
+    float worldLen = length(B - A);
+    float pxPerUnit = worldLen > 1e-5 ? len / worldLen : 0.0;
+    o.along = s.along * pxPerUnit + o.local.x;
+    o.kind = s.kind;
+    return o;
+}
+
+fragment float4 line_fs(LineOut in [[stage_in]], constant LineUniforms& lu [[buffer(1)]]) {
+    int kind = int(in.kind + 0.5);
+    float x = clamp(in.local.x, 0.0, in.length);
+    float d = length(float2(in.local.x - x, in.local.y));
+    if (kind == int(lu.dots.z)) {
+        // The trail: bold round dots at a fixed spacing on screen. Each dot is drawn by the
+        // segment its centre falls on, so turns never double a dot.
+        float period = lu.dots.x;
+        float start = in.along - in.local.x;
+        float here = in.along;
+        float r = lu.dots.y;
+        float ring = r + lu.casing[kind];
+        float best = 1e9;
+        float c0 = floor(here / period) * period + period * 0.5;
+        for (int k = -1; k <= 1; k++) {
+            float c = c0 + float(k) * period;
+            float lc = c - start;
+            if (lc < 0 || lc >= in.length) continue;
+            best = min(best, length(in.local - float2(lc, 0)));
+        }
+        float outer = saturate(ring - best + 0.5);
+        float inner = saturate(r - best + 0.5);
+        float3 col = mix(lu.casingInk[kind].rgb, lu.ink[kind].rgb, inner);
+        return float4(col * outer, outer);
+    }
+    float core = lu.width[kind];
+    float cas = lu.casing[kind];
+    float outer = saturate(core + cas - d + 0.5);
+    float inner = saturate(core - d + 0.5);
+    float3 col = mix(lu.casingInk[kind].rgb, lu.ink[kind].rgb, cas > 0 ? inner : 1.0);
+    return float4(col * outer, outer);
+}
+
+// MARK: - Height pyramid
+
+/// Level 0 of the poster's maximum-height pyramid: each cell is the highest of the 5 x 5 texels
+/// whose bilinear surface spans its 4 x 4 texel cells.
+kernel void height_max_base(texture2d<float, access::read> H [[texture(0)]],
+                            texture2d<float, access::write> M [[texture(1)]],
+                            uint2 gid [[thread_position_in_grid]]) {
+    if (gid.x >= M.get_width() || gid.y >= M.get_height()) return;
+    uint2 last = uint2(H.get_width(), H.get_height()) - 1;
+    float m = 0;
+    for (uint y = 0; y <= 4; y++) {
+        for (uint x = 0; x <= 4; x++) m = max(m, H.read(min(gid * 4 + uint2(x, y), last)).r);
+    }
+    M.write(float4(m), gid);
+}
+
+/// Each higher level: the highest of its four children.
+kernel void height_max_reduce(texture2d<float, access::read> A [[texture(0)]],
+                              texture2d<float, access::write> B [[texture(1)]],
+                              uint2 gid [[thread_position_in_grid]]) {
+    if (gid.x >= B.get_width() || gid.y >= B.get_height()) return;
+    uint2 last = uint2(A.get_width(), A.get_height()) - 1;
+    uint2 c = gid * 2;
+    float m = max(max(A.read(min(c, last)).r, A.read(min(c + uint2(1, 0), last)).r),
+                  max(A.read(min(c + uint2(0, 1), last)).r, A.read(min(c + 1, last)).r));
+    B.write(float4(m), gid);
+}

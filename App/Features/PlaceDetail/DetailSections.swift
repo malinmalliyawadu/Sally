@@ -1,7 +1,7 @@
 import SallyCore
 import SwiftUI
 
-/// A titled block on the detail screen: a sign-type heading over its content.
+/// A titled block on the detail screen: a Gabarito heading over its content.
 struct DetailSection<Content: View>: View {
     let title: String
     var subtitle: String?
@@ -26,16 +26,16 @@ struct FactRow: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
             Image(systemName: symbol)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(width: iconWidth)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                 Text(value)
                     .font(.body)
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
@@ -95,7 +95,7 @@ struct HoursCard: View {
             } else {
                 Text(raw)
                     .font(.body)
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                     .textSelection(.enabled)
                     .padding(Space.md)
                 note("Sally could not read these hours, so this is the source's own wording.")
@@ -106,11 +106,11 @@ struct HoursCard: View {
     private var everyDay: some View {
         HStack(spacing: Space.sm) {
             Image(systemName: "clock.fill")
-                .foregroundStyle(Color.ink)
+                .foregroundStyle(Color.textPrimary)
                 .accessibilityHidden(true)
             Text("Open 24 hours, every day")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(Color.ink)
+                .foregroundStyle(Color.textPrimary)
         }
         .padding(Space.md)
         .accessibilityElement(children: .combine)
@@ -119,7 +119,7 @@ struct HoursCard: View {
     private func note(_ text: String) -> some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(Color.inkSecondary)
+            .foregroundStyle(Color.textSecondary)
             .padding(.horizontal, Space.md)
             .padding(.bottom, Space.sm)
             .padding(.top, Space.xxs)
@@ -139,11 +139,11 @@ struct HoursCard: View {
             layout {
                 Text(isToday ? "Today" : Format.weekdayName(day.weekday))
                     .font(isToday ? .body.weight(.bold) : .body)
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                 if dynamicTypeSize < .accessibility1 { Spacer(minLength: Space.sm) }
                 Text(Format.dayHours(day))
                     .font(isToday ? .body.weight(.bold).monospacedDigit() : .body.monospacedDigit())
-                    .foregroundStyle(isToday ? Color.ink : (day.isClosed || day.isUnknown ? Color.inkSecondary : Color.ink))
+                    .foregroundStyle(isToday ? Color.textPrimary : (day.isClosed || day.isUnknown ? Color.textSecondary : Color.textPrimary))
                     .multilineTextAlignment(dynamicTypeSize >= .accessibility1 ? .leading : .trailing)
             }
             .padding(.leading, Space.md + 4)
@@ -153,13 +153,13 @@ struct HoursCard: View {
             .background(alignment: .leading) {
                 if isToday {
                     Capsule()
-                        .fill(Color.ink)
+                        .fill(Color.textPrimary)
                         .frame(width: 4)
                         .padding(.vertical, 6)
                         .padding(.leading, 6)
                 }
             }
-            .background(isToday ? Color.surfacePressed : Color.clear)
+            .background(isToday ? Color.panelPressed : Color.clear)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("\(isToday ? "Today, " : "")\(Format.weekdayName(day.weekday)), \(Format.dayHours(day))")
         }
@@ -187,7 +187,7 @@ struct FacilitiesGrid: View {
                         ServiceTile(symbol: facility.symbolName, size: .sm)
                         Text(facility.displayName)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.ink)
+                            .foregroundStyle(Color.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,37 +195,6 @@ struct FacilitiesGrid: View {
                 }
             }
         }
-    }
-}
-
-// MARK: - Advisory
-
-/// "Check the signs on site", beside a little yellow warning diamond. Shown on every freedom
-/// camp and every camp whose fee is unknown. Says where the data came from; never says
-/// camping is permitted.
-struct CampAdvisoryCard: View {
-    let text: String
-    let source: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Space.sm) {
-            CautionSign()
-                .padding(.top, -4)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(text)
-                    .signFont(.heading)
-                    .foregroundStyle(Color.ink)
-                Text("Freedom camping rules come from council bylaws and change. This is what \(source) data says, not a permit.")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(Space.md)
-        .background(Color.surfaceRaised, in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Color.hairline, lineWidth: 1))
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -246,10 +215,10 @@ struct NoteCard: View {
             VStack(alignment: .leading, spacing: Space.xs) {
                 Label("Your note", systemImage: "square.and.pencil")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                 TextField("Add a note, like where to park", text: $draft, axis: .vertical)
                     .font(.body)
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                     .lineLimit(1...8)
                     .focused($focused)
                     .submitLabel(.done)
@@ -277,6 +246,153 @@ struct NoteCard: View {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") { focused = false }.fontWeight(.semibold)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Figures
+
+/// Real numbers, set big in Gabarito with a quiet caption under each: a walk's time and
+/// length, a camp's nights and sites. Two columns, one at the largest text sizes. Words
+/// never go here: they are `FactList` rows.
+struct FigureGrid: View {
+    struct Cell: Hashable {
+        let symbol: String
+        let title: String
+        let value: String
+    }
+
+    let cells: [Cell]
+    var footnote: String?
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let columns = Array(
+            repeating: GridItem(.flexible(), spacing: Space.md, alignment: .topLeading),
+            count: dynamicTypeSize >= .accessibility1 ? 1 : 2
+        )
+        Card(padding: Space.md) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: Space.lg) {
+                ForEach(cells, id: \.title) { cell in
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(cell.value)
+                            .lettering(.distance)
+                            .foregroundStyle(Color.textPrimary)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.7)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Label(cell.title, systemImage: cell.symbol)
+                            .labelStyle(TightLabelStyle())
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Phrase.list([cell.title, cell.value]))
+                }
+            }
+            if let footnote {
+                Text(footnote)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.top, Space.md)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// Figures over rows: the numbers large, then the plain facts, label first.
+struct FactsBlock: View {
+    let facts: DetailFacts
+    var footnote: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            if !facts.figures.isEmpty {
+                FigureGrid(cells: facts.figures, footnote: facts.rows.isEmpty ? footnote : nil)
+            }
+            if !facts.rows.isEmpty {
+                FactList(facts: facts.rows)
+            }
+            if !facts.rows.isEmpty || facts.figures.isEmpty, let footnote {
+                Text(footnote)
+                    .font(.footnote)
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, Space.xxs)
+            }
+        }
+    }
+}
+
+// MARK: - Distance
+
+/// How far, with the drive beside it, under a detail's name: "12.4 km  about 14 min drive".
+/// An approximate position says "about" before the figure. Set in the inks of whatever it
+/// sits on: the poster's sky or the title panel.
+struct DetailDistance: View {
+    let meters: Double
+    var isApproximate = false
+    var drive: String?
+    var driveSymbol = "car.fill"
+    var ink: Color = .textPrimary
+    var secondaryInk: Color = .textSecondary
+
+    /// The same distance in other inks.
+    func inks(_ ink: Color, _ secondaryInk: Color) -> DetailDistance {
+        var copy = self
+        copy.ink = ink
+        copy.secondaryInk = secondaryInk
+        return copy
+    }
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        // One text, so the figure, its unit and the drive wrap and lay out as a line of type.
+        let parts = Format.distanceParts(meters)
+        let unitFont = Lettering.distanceUnit.font(for: dynamicTypeSize)
+        var line = Text("")
+        if isApproximate {
+            line = Text("\(Text("about").font(unitFont).foregroundStyle(secondaryInk)) ")
+        }
+        line = Text("\(line)\(Text(parts.value).font(Lettering.distance.font(for: dynamicTypeSize)).tracking(Lettering.distance.tracking).foregroundStyle(ink))\u{2009}\(Text(parts.unit).font(unitFont).foregroundStyle(secondaryInk))")
+        if let drive {
+            let driveText = Text("\(Image(systemName: driveSymbol)) \(drive) drive")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(secondaryInk)
+            line = Text("\(line)   \(driveText)")
+        }
+        return line
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(Phrase.list([
+                (isApproximate ? "About " : "") + DistanceLegend.spoken(meters) + " away", drive.map { "\($0) drive" },
+            ]))
+    }
+}
+
+// MARK: - Nearby
+
+/// What is around a place that fits it, with distances measured from the place itself.
+/// Rows push the same detail.
+struct NearbySection: View {
+    let title: String
+    var subtitle: String?
+    let hits: [PlaceHit]
+    let now: Date
+    let open: (Place) -> Void
+
+    var body: some View {
+        if !hits.isEmpty {
+            DetailSection(title: title, subtitle: subtitle) {
+                Card {
+                    ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
+                        if index > 0 { CardDivider() }
+                        PlaceRow(hit: hit, now: now) { open(hit.place) }
+                    }
                 }
             }
         }

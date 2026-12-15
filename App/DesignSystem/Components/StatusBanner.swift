@@ -5,8 +5,8 @@ import SwiftUI
 /// "Closed, opens 7 am". The same meaning as a `StatusPlate`, set large enough to read from
 /// the driver's seat.
 ///
-/// Closing soon is yellow sheeting with a black legend, closed is red with a white legend,
-/// as real sign plates; open is a quiet card, so a screen of open places stays calm. Always
+/// Closing soon is sunlight with ink words, closed is clay with paper words, open is a quiet
+/// card with bush words. Always
 /// an icon plus words. A `caption` line can follow the status ("Members get in any time").
 ///
 /// ```swift
@@ -25,7 +25,7 @@ struct StatusBanner: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(StatusPlate(kind).text)
-                    .signFont(.heading)
+                    .lettering(.heading)
                     .fixedSize(horizontal: false, vertical: true)
                 if let caption {
                     Text(caption)
@@ -41,7 +41,7 @@ struct StatusBanner: View {
         .padding(.vertical, 14)
         .background(background, in: shape)
         .overlay {
-            if isQuiet { shape.strokeBorder(Color.hairline, lineWidth: 1) }
+            if isQuiet { shape.strokeBorder(Color.rule, lineWidth: 1) }
         }
         .id(kind)
         .transition(.opacity)
@@ -58,7 +58,7 @@ struct StatusBanner: View {
 
     private var symbol: String {
         switch kind {
-        case .open: "clock.fill"
+        case .open: "checkmark.circle.fill"
         case .closesSoon: "clock.badge.exclamationmark.fill"
         case .closed: "xmark.octagon.fill"
         case .membersOnly: "person.crop.square.filled.and.at.rectangle"
@@ -70,56 +70,28 @@ struct StatusBanner: View {
 
     private var background: Color {
         switch kind {
-        case .closesSoon: .signYellow
-        case .closed: .signRed
-        default: .surfaceRaised
+        case .closesSoon: .sunlight
+        case .closed: .clay
+        default: .panel
         }
     }
 
     private var foreground: Color {
         switch kind {
-        case .closesSoon: .signBlack
-        case .closed: .signWhite
-        case .unknown: .inkSecondary
-        default: .ink
+        case .closesSoon: .keyInk
+        case .closed: .paper
+        case .unknown: .textSecondary
+        case .open: .textGood
+        default: .textPrimary
         }
     }
 
     private var captionColor: Color {
         switch kind {
-        case .closesSoon: .signBlack
-        case .closed: .signWhite
-        default: .inkSecondary
+        case .closesSoon: .keyInk
+        case .closed: .paper
+        default: .textSecondary
         }
-    }
-}
-
-/// A New Zealand warning sign in miniature: a yellow diamond with a black keyline and a black
-/// legend. Used beside cautions such as "Check the signs on site".
-struct CautionSign: View {
-    var symbol: String = "exclamationmark"
-    var side: CGFloat = 30
-
-    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
-
-    var body: some View {
-        let s = side * min(scale, 1.4)
-        ZStack {
-            RoundedRectangle(cornerRadius: s * 0.14, style: .continuous)
-                .fill(Color.signYellow)
-                .overlay {
-                    RoundedRectangle(cornerRadius: s * 0.1, style: .continuous)
-                        .strokeBorder(Color.signBlack, lineWidth: max(1.25, s * 0.055))
-                        .padding(s * 0.07)
-                }
-                .frame(width: s, height: s)
-                .rotationEffect(.degrees(45))
-            Image(systemName: symbol)
-                .font(.system(size: s * 0.5, weight: .black))
-                .foregroundStyle(Color.signBlack)
-        }
-        .frame(width: s * 1.42, height: s * 1.42)
-        .accessibilityHidden(true)
     }
 }
 
@@ -131,9 +103,8 @@ struct CautionSign: View {
             StatusBanner(kind: StatusPlate.kind(for: .open(closesAt: now.addingTimeInterval(1200)), now: now))
             StatusBanner(kind: StatusPlate.kind(for: .closed(opensAt: now.addingTimeInterval(9 * 3600)), now: now))
             StatusBanner(kind: .unknown)
-            CautionSign()
         }
         .padding()
     }
-    .background(Color.surface)
+    .background(Color.ground)
 }

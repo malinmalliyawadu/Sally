@@ -150,7 +150,7 @@ struct AnswersTests {
             camp("doc-paid", km: 1, CampInfo(type: .doc, fee: .paid)),
             camp("resort", km: 0.5, CampInfo(type: .other, fee: .unknown)),
         ])
-        // Effective: reids 2.7, doc-paid 1 + 4 = 5, resort 0.5 + 6 = 6.5, top10 1.7 + 10 = 11.7.
+        // Effective: reids 2.7, doc-paid 1.3 + 5 = 6.3, resort 0.65 + 7 = 7.65, top10 2.38 + 10 = 12.38.
         let hits = catalog.answers(for: .sleep, near: origin, profile: TravelProfile())
         #expect(hits.map(\.id) == ["reids", "doc-paid", "resort", "top10"])
         #expect(abs(hits[0].distanceMeters - 2_700) < 20)
@@ -159,8 +159,9 @@ struct AnswersTests {
         #expect(nearest.map(\.id) == ["resort", "doc-paid", "top10", "reids"])
     }
 
-    @Test(arguments: [(9.9, false), (10.1, true)] as [(Double, Bool)])
-    func `a holiday park must be more than 10 km closer than a free site`(freeKmFurther: Double, parkFirst: Bool) {
+    /// A park 1 km away counts as 1.4 km plus 10 km: a free site leads up to 11.4 km away.
+    @Test(arguments: [(10.3, false), (10.5, true)] as [(Double, Bool)])
+    func `a holiday park must be much closer than a free site`(freeKmFurther: Double, parkFirst: Bool) {
         let catalog = PlaceCatalog(places: [
             camp("park", km: 1, CampInfo(type: .holidayPark, fee: .paid)),
             camp("free", km: 1 + freeKmFurther, CampInfo(type: .freedom, fee: .free)),
@@ -170,14 +171,19 @@ struct AnswersTests {
 
     @Test func `camp handicap constants`() {
         #expect(CampRanking.freeHandicapMeters == 0)
-        #expect(CampRanking.lowCostHandicapMeters == 4_000)
-        #expect(CampRanking.unknownFeeHandicapMeters == 6_000)
+        #expect(CampRanking.lowCostHandicapMeters == 5_000)
+        #expect(CampRanking.unknownFeeHandicapMeters == 7_000)
         #expect(CampRanking.paidHandicapMeters == 10_000)
-        #expect(CampRanking.handicapMeters(for: nil) == 6_000)
+        #expect(CampRanking.handicapMeters(for: nil) == 7_000)
         #expect(CampRanking.handicapMeters(for: CampInfo(type: .doc, fee: .free)) == 0)
-        #expect(CampRanking.handicapMeters(for: CampInfo(type: .nzmca, fee: .paid)) == 4_000)
+        #expect(CampRanking.handicapMeters(for: CampInfo(type: .nzmca, fee: .paid)) == 5_000)
         #expect(CampRanking.handicapMeters(for: CampInfo(type: .other, fee: .paid)) == 10_000)
-        #expect(CampRanking.effectiveDistance(500, camp: CampInfo(type: .holidayPark, fee: .unknown)) == 6_500)
+        #expect(CampRanking.distanceShare(for: CampInfo(type: .doc, fee: .free)) == 0)
+        #expect(CampRanking.distanceShare(for: CampInfo(type: .doc, fee: .paid)) == 0.3)
+        #expect(CampRanking.distanceShare(for: CampInfo(type: .holidayPark, fee: .paid)) == 0.4)
+        #expect(CampRanking.distanceShare(for: nil) == 0.3)
+        #expect(CampRanking.effectiveDistance(500, camp: CampInfo(type: .holidayPark, fee: .unknown)) == 7_650)
+        #expect(CampRanking.effectiveDistance(10_000, camp: CampInfo(type: .doc, fee: .paid)) == 18_000)
     }
 
     @Test func `sleep ranking is exact against a brute-force scan`() {
@@ -199,11 +205,34 @@ struct AnswersTests {
             let limit = [1, 10, 2_000][q % 3]
             var want: [(Double, Int, String)] = []
             for (i, p) in places.enumerated() where profile.canUse(p) {
-                want.append((CampRanking.effectiveDistance(Geo.distance(o, p.coordinate), camp: p.camp), i, p.id))
+                want.append((CampRanking.effectiveDistance(from: o, to: p, straightMeters: Geo.distance(o, p.coordinate)), i, p.id))
             }
             want.sort { ($0.0, $0.1) < ($1.0, $1.1) }
             #expect(catalog.answers(for: .sleep, near: o, profile: profile, limit: limit).map(\.id) == want.prefix(limit).map(\.2))
         }
+    }
+
+    @Test func `free beats a paid DOC site that is closer in a straight line but not much`() throws {
+        // Wellington: Catchpool (paid DOC) is 14 km away but some 45 min by road round the
+        // harbour; Ngatitoa Domain (free) is 22 km and 20 min on the motorway.
+        let wellington = Coordinate(lat: -41.2865, lon: 174.7762)
+        let order = ShippedData.catalog.answers(for: .sleep, near: wellington, profile: TravelProfile(), limit: 8).map(\.place.name)
+        let ngatitoa = try #require(order.firstIndex(of: "Ngatitoa Domain Camping"))
+        #expect(ngatitoa < order.firstIndex(of: "Catchpool Camp Ground") ?? order.count)
+        #expect(ShippedData.catalog.answers(for: .sleep, near: wellington, profile: TravelProfile(), limit: 1).first?.place.camp?.fee == .free)
+        // Strictly nearest is untouched.
+        let nearest = ShippedData.catalog.answers(for: .sleep, near: wellington, profile: TravelProfile(preferFreeCamps: false), limit: 3)
+        #expect(nearest.map(\.distanceMeters) == nearest.map(\.distanceMeters).sorted())
+    }
+
+    @Test func `a camp over the Alps ranks by the road round them`() {
+        // From Fox Glacier township, a camp in Aoraki Mount Cook Village is 35 km in a straight
+        // line and hours by road: it never beats a West Coast camp that is a little further.
+        let fox = Coordinate(lat: -43.464, lon: 170.017)
+        let village = makePlace("village", .camp, lat: -43.735, lon: 170.096, camp: CampInfo(type: .doc, fee: .free))
+        let coast = makePlace("coast", .camp, lat: -43.80, lon: 169.60, camp: CampInfo(type: .doc, fee: .free))
+        let catalog = PlaceCatalog(places: [village, coast])
+        #expect(catalog.answers(for: .sleep, near: fox, profile: TravelProfile()).map(\.id) == ["coast", "village"])
     }
 
     // MARK: Profile

@@ -5,11 +5,12 @@ import SallyCore
 /// the defaults. Never surfaced in the UI.
 ///
 /// - `-sallyLocation <lat>,<lon>`: pin the origin, skipping CoreLocation.
-/// - `-sallyTab <now|discover|saved|search>`: open a tab (one not built yet opens Now).
+/// - `-sallyTab <today|map|trip|search>`: open a tab.
 /// - `-sallyNow <ISO8601>`: pin the clock (it then runs forward from that moment).
 /// - `-sallyAppearance <light|dark>`: force a colour scheme.
-/// - `-sallyPlace <place id>`: open that place's detail screen (on the Now tab).
-/// - `-sallyScreen <settings|towns>`: open Settings or the town picker over Now.
+/// - `-sallyPlace <place id>`: open that place's detail screen (on the Today tab).
+/// - `-sallyScreen <settings|towns|saved>`: open Settings or the town picker over Today, or
+///   Your places in Search.
 /// - `-sallyCategory <shower|sleep|food|diesel|toilet|showers|water|dump>`: open that
 ///   category's list in Search.
 /// - `-sallyQuery <text>`: open Search with the text typed.
@@ -23,24 +24,41 @@ import SallyCore
 /// - `-sallySeedDiesel`: add sample fill-ups and logged prices around Taupō (DEBUG only,
 ///   idempotent).
 /// - `-sallySeedPins`: add two invented own pins, keys `debug:exact` and `debug:approx`.
-/// - `-sallyScreen import`: open the Google Maps import (on the Saved tab).
+/// - `-sallyScreen import`: open the Google Maps import (over the Today tab).
 /// - `-sallyImport <path>[:<path>...]`: run the import of those host paths at launch,
 ///   through the same code path as the Files picker, and land on the review step.
 /// - `-sallyImportAuto`: with `-sallyImport`, accept the review and import.
 /// - `-sallyClearPins`: delete every own pin at launch, before anything else.
 /// - `-sallyRefine <n>`: let the background refiner make at most n MapKit lookups this
 ///   launch. In the simulator it makes none without this flag.
-/// - `-sallyArrival`: replay the Saved tab's arrival moment, as after an import.
-/// - `-sallyDiscoverPlace <place id>`: open that place on the Discover tab (its Discover
-///   detail for walks, sights and the other things worth seeing).
+/// - `-sallyArrival`: replay the arrival moment of Your places, as after an import.
+/// - `-sallyDiscoverPlace <place id>`: open that place's detail (walks, sights and the other
+///   things worth seeing).
 /// - `-sallyDiscoverKind <walk|viewpoint|waterfall|hotPool|beach|swimming|sight>`: open that
-///   kind's "See all" list on the Discover tab.
-/// - `-sallyReach <around|hour|further>`: start Discover at that reach.
+///   kind's list in Search.
+/// - `-sallyReach <around|hour|further>`: start that list at that reach.
 /// - `-sallyWalkLength <any|underHour|fewHours|dayWalk|overnight>` and
 ///   `-sallyWalkGrade <any|easy|intermediate|hard>`: with `-sallyDiscoverKind walk`, start the
 ///   walk list filtered.
 /// - `-sallySeedDiscoverPins`: add invented own pins near the Discover test places (Taupō,
 ///   Queenstown, Wellington, Milford Sound, Punakaiki), keys `debug:discover-*`. Idempotent.
+/// - `-sallySeedTrip`: write an invented trip of 14 stays from Cape Reinga to Queenstown at
+///   real camps, marked as seed data and shown instead of the real trip log until cleared.
+///   Idempotent.
+/// - `-sallyClearTrip`: remove the seeded trip at launch (real trip records are never touched).
+/// - `-sallySeedTripStays <n>`: with `-sallySeedTrip`, seed a longer trip of n stays (the
+///   same route driven lap after lap), for testing the wall at scale.
+/// - `-sallyStay <index>`: with `-sallyTab trip`, open that stay of the trip (0 is the newest).
+/// - `-sallyTripState <off|asking|needsAlways|needsAlwaysSettings|recording|needsPrecise|denied|restricted>`:
+///   show the Trip screen as if the trip log were in that state, whatever the permission is.
+/// - `-sallyIdea <n>`: open Today on idea n (0 is the first poster).
+/// - `-sallyLightUp`: play the light coming up on Today again, even if it already has today.
+/// - `-sallyLens <sleep|see|shower|food|diesel|yours|toilet|showers|water|dump>`: open the map
+///   on that lens. `-sallySpan <km>` sets how wide the map looks, `-sallyPitch <deg>` tilts it,
+///   and `-sallyMapSelect <index>` brings that card to the front. Any of them skips the map's
+///   opening flight.
+/// - `-sallyMapStats`: print the map's frame counts and costs each second it moves
+///   (`SALLY_MAP` on stdout).
 /// - `-sallyMeasureLaunch`: print launch-to-ready time and memory footprint once the data
 ///   is loaded (`SALLY_METRICS` on stdout).
 nonisolated struct LaunchOptions: Sendable {
@@ -73,11 +91,27 @@ nonisolated struct LaunchOptions: Sendable {
     var walkLength: String?
     var walkGrade: String?
     var seedDiscoverPins = false
+    var seedTrip = false
+    var clearTrip = false
+    var mapLens: String?
+    var mapSpan: Double?
+    var mapPitch: Double?
+    var mapSelect: Int?
+    var mapStats = false
+
+    /// True when a launch argument sets up the map, so it skips its opening flight.
+    var setsUpMap: Bool { mapLens != nil || mapSpan != nil || mapPitch != nil || mapSelect != nil }
+    var ideaPage: Int?
+    var replayLightUp = false
+    var stayIndex: Int?
+    var seedTripStays: Int?
+    var tripState: String?
 
     /// Screens `-sallyScreen` can open.
     enum Screen: String, Sendable {
         case settings
         case towns
+        case saved
     }
 
     static let current: LaunchOptions = {
@@ -117,8 +151,6 @@ nonisolated struct LaunchOptions: Sendable {
         options.importPaths = value("sallyImport")?.split(separator: ":").map(String.init) ?? []
         options.importAuto = arguments.contains("-sallyImportAuto")
         options.openImport = value("sallyScreen")?.lowercased() == "import" || !options.importPaths.isEmpty
-        // The import opens over the Saved tab.
-        if options.openImport, options.initialTab == nil { options.initialTab = "saved" }
         options.clearPins = arguments.contains("-sallyClearPins")
         options.refineLimit = value("sallyRefine").flatMap { Int($0) }
         options.replayArrival = arguments.contains("-sallyArrival")
@@ -129,10 +161,18 @@ nonisolated struct LaunchOptions: Sendable {
         options.walkLength = value("sallyWalkLength")
         options.walkGrade = value("sallyWalkGrade")
         options.seedDiscoverPins = arguments.contains("-sallySeedDiscoverPins")
-        // Discover's own screens open over the Discover tab.
-        if options.discoverPlaceID != nil || options.discoverKind != nil, options.initialTab == nil {
-            options.initialTab = "discover"
-        }
+        options.seedTrip = arguments.contains("-sallySeedTrip")
+        options.clearTrip = arguments.contains("-sallyClearTrip")
+        options.mapLens = value("sallyLens")?.lowercased()
+        options.mapSpan = value("sallySpan").flatMap(Double.init)
+        options.mapPitch = value("sallyPitch").flatMap(Double.init)
+        options.mapSelect = value("sallyMapSelect").flatMap { Int($0) }
+        options.mapStats = arguments.contains("-sallyMapStats")
+        options.ideaPage = value("sallyIdea").flatMap { Int($0) }
+        options.replayLightUp = arguments.contains("-sallyLightUp")
+        options.stayIndex = value("sallyStay").flatMap { Int($0) }
+        options.seedTripStays = value("sallySeedTripStays").flatMap { Int($0) }
+        options.tripState = value("sallyTripState")?.lowercased()
         return options
         #else
         return LaunchOptions()

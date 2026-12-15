@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One of a row of quiet actions under a detail header: pictogram over a short word, on the
-/// raised surface ("Save", "Call", "Website", "Copy address"). Never green: the only filled
-/// green control on a screen is `GoButton`. Pass `isOn` for a toggle such as Save; the
+/// raised surface ("Save", "Call", "Website", "Share"). Never flame: the only flame
+/// control on a screen is `GoButton`. Pass `isOn` for a toggle such as Save; the
 /// pictogram swaps with a symbol transition and the tile inverts to ink.
 ///
 /// ```swift
@@ -14,7 +14,6 @@ struct ActionTile: View {
     let systemImage: String
     var isOn = false
     let action: () -> Void
-    @ScaledMetric(relativeTo: .title3) private var iconHeight: CGFloat = 24
 
     init(_ title: String, systemImage: String, isOn: Bool = false, action: @escaping () -> Void) {
         self.title = title
@@ -24,28 +23,8 @@ struct ActionTile: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: systemImage)
-                    .font(.title3.weight(.semibold))
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(height: iconHeight)
-                Text(title)
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.85)
-                    .contentTransition(.opacity)
-            }
-            .foregroundStyle(isOn ? Color.surface : Color.ink)
-            .padding(.horizontal, Space.xxs)
-            .padding(.vertical, Space.sm)
-            .frame(maxWidth: .infinity, minHeight: 68)
-            .background(isOn ? Color.ink : Color.surfaceRaised, in: shape)
-            .overlay(shape.strokeBorder(isOn ? Color.clear : Color.hairline, lineWidth: 1))
-            .contentShape(shape)
-            .animation(Motion.change, value: isOn)
+            ActionTileFace(title: title, systemImage: systemImage, isOn: isOn)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(title)
@@ -53,8 +32,46 @@ struct ActionTile: View {
     }
 }
 
-/// A full-width secondary action: hairline capsule, ink legend, icon plus words ("Log price",
-/// "Check Gaspy"). Pairs with the green `GoButton` without competing with it.
+/// The look of an `ActionTile`, for controls that are not plain buttons, such as a
+/// `ShareLink`, so they sit in the same row as equals.
+///
+/// ```swift
+/// ShareLink(item: url) { ActionTileFace(title: "Share", systemImage: "square.and.arrow.up") }
+///     .buttonStyle(.pressable)
+/// ```
+struct ActionTileFace: View {
+    let title: String
+    let systemImage: String
+    var isOn = false
+    @ScaledMetric(relativeTo: .title3) private var iconHeight: CGFloat = 24
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+        VStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .font(.title3.weight(.semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(height: iconHeight)
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.85)
+                .contentTransition(.opacity)
+        }
+        .foregroundStyle(isOn ? Color.ground : Color.textPrimary)
+        .padding(.horizontal, Space.xxs)
+        .padding(.vertical, Space.sm)
+        .frame(maxWidth: .infinity, minHeight: 68)
+        .background(isOn ? Color.textPrimary : Color.panel, in: shape)
+        .overlay(shape.strokeBorder(isOn ? Color.clear : Color.rule, lineWidth: 1))
+        .contentShape(shape)
+        .animation(Motion.change, value: isOn)
+    }
+}
+
+/// A full-width secondary action: rule capsule, ink legend, icon plus words ("Log price",
+/// "Check Gaspy"). Pairs with the flame `GoButton` without competing with it.
 struct SecondaryButton: View {
     let title: String
     let systemImage: String
@@ -79,15 +96,15 @@ struct SecondaryButton: View {
                 if let trailingSymbol {
                     Image(systemName: trailingSymbol)
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
             .font(.body.weight(.semibold))
-            .foregroundStyle(Color.ink)
+            .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, Space.sm)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(Color.surfaceRaised, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 1))
+            .background(Color.panel, in: .capsule)
+            .overlay(Capsule().strokeBorder(Color.rule, lineWidth: 1))
             .contentShape(.capsule)
         }
         .buttonStyle(.pressable)
@@ -126,10 +143,10 @@ struct UndoBar: View {
                     .contentShape(.rect)
                     .buttonStyle(.pressable)
                 }
-                .foregroundStyle(Color.surface)
+                .foregroundStyle(Color.ground)
                 .padding(.leading, Space.md)
                 .padding(.trailing, Space.xxs)
-                .background(Color.ink, in: .capsule)
+                .background(Color.textPrimary, in: .capsule)
                 .padding(.horizontal, Space.screen)
                 .padding(.bottom, Space.xs)
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -152,5 +169,5 @@ struct UndoBar: View {
         UndoBar(message: "Fill-up deleted") {}
     }
     .padding()
-    .background(Color.surface)
+    .background(Color.ground)
 }

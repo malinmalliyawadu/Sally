@@ -1,8 +1,9 @@
 import SallyCore
 import SwiftUI
 
-/// Malin's fill-ups, newest first, with what they add up to: the average he paid a litre and,
-/// once two fill-ups carry odometer readings, litres per 100 km. Tap a fill-up to edit it,
+/// Malin's fill-ups, newest first, under one big figure: what he paid a litre last time. Then
+/// what they add up to: the average he paid a litre and, once two fill-ups carry odometer
+/// readings, litres per 100 km. Tap a fill-up to edit it,
 /// swipe to delete; a delete can be undone for a few seconds.
 ///
 /// Reached from the Diesel category list and from Settings. Push it on a `NavigationStack`.
@@ -24,45 +25,24 @@ struct DieselLogView: View {
         let now = AppClock.now
         List {
             Section {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text("Diesel log")
-                        .signFont(.title)
-                        .foregroundStyle(Color.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("What you paid and how far it went")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
-                }
-                .padding(.bottom, Space.sm)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                StatsPanel(stats: stats)
+                DieselHero(latest: fillUps.first, stats: stats, stationName: stationName, now: now)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 SecondaryButton("Log fill-up", systemImage: "plus") { adding = true }
-                    .listRowInsets(EdgeInsets(top: Space.sm, leading: 0, bottom: 0, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: Space.lg, leading: 0, bottom: 0, trailing: 0))
                     .listRowBackground(Color.clear)
             }
             .listRowSeparator(.hidden)
 
-            if fillUps.isEmpty {
-                Section {
-                    EmptyState(
-                        symbol: "fuelpump",
-                        title: "No fill-ups yet",
-                        message: "Log litres and what you paid each time you fill. Add the odometer to see how far a litre takes Sally."
-                    )
-                    .listRowBackground(Color.surfaceRaised)
-                }
-            } else {
+            if !fillUps.isEmpty {
                 Section {
                     ForEach(fillUps) { fillUp in
                         Button { editing = fillUp } label: {
-                            FillUpRow(fillUp: fillUp, stationName: fillUp.placeID.flatMap { model.place(id: $0)?.name }, now: now)
+                            FillUpRow(fillUp: fillUp, stationName: stationName(fillUp), now: now)
                         }
                         .buttonStyle(PlaceRowStyle())
                         .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.surfaceRaised)
+                        .listRowBackground(Color.panel)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) { delete(fillUp) } label: {
                                 Label("Delete", systemImage: "trash")
@@ -71,10 +51,9 @@ struct DieselLogView: View {
                         .accessibilityHint("Edit")
                     }
                 } header: {
-                    Text("Fill-ups, newest first")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.inkSecondary)
+                    SectionHeader("Fill-ups", subtitle: "Newest first", count: fillUps.count)
                         .textCase(nil)
+                        .padding(.horizontal, -Space.xxs)
                 }
             }
         }
@@ -82,7 +61,7 @@ struct DieselLogView: View {
         .listSectionSpacing(Space.lg)
         .scrollContentBackground(.hidden)
         .scrollEdgeBacking()
-        .background(Color.surface)
+        .background(Color.ground)
         .contentMargins(.top, Space.xs, for: .scrollContent)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -111,6 +90,10 @@ struct DieselLogView: View {
         }
     }
 
+    private func stationName(_ fillUp: FillUp) -> String? {
+        fillUp.placeID.flatMap { model.place(id: $0)?.name }
+    }
+
     private func delete(_ fillUp: FillUp) {
         let snapshot = withAnimation(Motion.change) { store.deleteFillUp(fillUp) }
         offerUndo(snapshot)
@@ -121,79 +104,127 @@ struct DieselLogView: View {
     }
 }
 
-/// The two figures that matter, set like a sign: average price paid and economy.
-private struct StatsPanel: View {
+/// The top of the log: one large, honest figure from his own fill-ups, what he paid a litre
+/// last time, said plainly as his and dated, so it never reads as today's price. Under it
+/// the average he has paid, the economy once two fill-ups carry odometer readings, and the
+/// totals.
+private struct DieselHero: View {
+    let latest: FillUp?
     let stats: FillUpStats
+    let stationName: (FillUp) -> String?
+    let now: Date
 
     var body: some View {
-        Card(padding: Space.md) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: Space.md) { figures }
-                VStack(alignment: .leading, spacing: Space.md) { figures }
-            }
-            if stats.count > 0 {
-                RoadLine()
-                    .padding(.vertical, Space.sm)
-                Text(totals)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
+        VStack(alignment: .leading, spacing: Space.lg) {
+            Text("Diesel log")
+                .lettering(.title)
+                .foregroundStyle(Color.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let latest {
+                lastPaid(latest)
+                Card(padding: Space.md) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: Space.md) { figures }
+                        VStack(alignment: .leading, spacing: Space.md) { figures }
+                    }
+                    Rectangle().fill(Color.rule).frame(height: 1).padding(.vertical, Space.sm)
+                    Text(totals)
+                        .font(.footnote)
+                        .foregroundStyle(Color.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Card {
+                    EmptyState(
+                        symbol: "fuelpump",
+                        title: "No fill-ups yet",
+                        message: "Log litres and what you paid each time you fill. Add the odometer to see how far a litre takes Sally."
+                    )
+                }
             }
         }
+        .padding(.horizontal, Space.xxs)
+    }
+
+    private func lastPaid(_ fillUp: FillUp) -> some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
+                Text(DieselFormat.cents(fillUp.centsPerLitre))
+                    .lettering(.display)
+                    .contentTransition(.numericText(value: fillUp.centsPerLitre))
+                Text("c/L")
+                    .lettering(.heading)
+                    .foregroundStyle(Color.textSecondary)
+            }
+            .foregroundStyle(Color.textPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Text(lastPaidLine(fillUp))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "What you paid a litre at Gull Taupō, 2 days ago".
+    private func lastPaidLine(_ fillUp: FillUp) -> String {
+        let place = stationName(fillUp).map { " at \($0)" } ?? ""
+        return "What you paid a litre\(place), \(DieselFormat.age(fillUp.date, now: now))"
     }
 
     @ViewBuilder
     private var figures: some View {
         Figure(
-            caption: "Average paid",
-            value: stats.averageCentsPerLitre.map(DieselFormat.cents),
-            unit: "c/L",
-            placeholder: "Log a fill-up"
+            value: stats.averageCentsPerLitre.map(DieselFormat.cents), unit: "c/L",
+            caption: "Your average", placeholder: nil
         )
         .frame(maxWidth: .infinity, alignment: .leading)
         Figure(
-            caption: "Economy",
-            value: stats.litresPer100Km.map { $0.formatted(.number.precision(.fractionLength(1))) },
-            unit: "L/100 km",
-            placeholder: "Needs two odometer readings"
+            value: stats.litresPer100Km.map { $0.formatted(.number.precision(.fractionLength(1))) }, unit: "L/100 km",
+            caption: "Economy", placeholder: "Economy needs two odometer readings"
         )
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var totals: String {
-        var parts = ["\(stats.count) \(stats.count == 1 ? "fill-up" : "fill-ups")", DieselFormat.litres(stats.totalLitres), DieselFormat.dollars(stats.totalCost)]
+        var parts = [
+            "\(stats.count) \(stats.count == 1 ? "fill-up" : "fill-ups")", DieselFormat.litres(stats.totalLitres),
+            DieselFormat.dollars(stats.totalCost),
+        ]
         if let km = stats.kilometres { parts.append("\(km.formatted()) km measured") }
         return parts.joined(separator: ", ")
     }
 
+    /// A figure with its caption under it.
     private struct Figure: View {
-        let caption: String
         let value: String?
         let unit: String
-        let placeholder: String
+        let caption: String
+        let placeholder: String?
 
         var body: some View {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(caption)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.inkSecondary)
                 if let value {
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
                         Text(value)
-                            .signFont(.distance)
+                            .lettering(.distance)
                             .contentTransition(.numericText())
                         Text(unit)
-                            .signFont(.distanceUnit)
-                            .foregroundStyle(Color.inkSecondary)
+                            .lettering(.distanceUnit)
+                            .foregroundStyle(Color.textSecondary)
                     }
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                } else {
+                    Text(caption)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.textSecondary)
+                } else if let placeholder {
                     Text(placeholder)
                         .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 6)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -213,22 +244,22 @@ private struct FillUpRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(stationName ?? "Fill-up")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.leading)
                 Text(details)
                     .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: Space.hair) {
                 Text(DieselFormat.cents(fillUp.centsPerLitre))
-                    .signFont(.rowDistance)
+                    .lettering(.rowDistance)
                 Text("c/L")
-                    .signFont(.rowDistanceUnit)
-                    .foregroundStyle(Color.inkSecondary)
+                    .lettering(.rowDistanceUnit)
+                    .foregroundStyle(Color.textSecondary)
             }
-            .foregroundStyle(Color.ink)
+            .foregroundStyle(Color.textPrimary)
             .fixedSize()
         }
         .padding(.horizontal, Space.md)

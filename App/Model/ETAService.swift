@@ -6,18 +6,34 @@ import SallyCore
 /// A drive time, either from Maps or estimated offline.
 struct DriveTime: Hashable, Sendable {
     let minutes: Int
-    /// True when this is `Geo.roughDriveMinutes`, not a Maps ETA. The UI says "about".
+    /// True when estimated offline, not a Maps ETA. The UI says "about".
     let isApproximate: Bool
+    /// Set when minutes would mislead: "by ferry" across water, "no road" into Fiordland,
+    /// "overseas" for a pin in another country.
+    var instead: String?
 
-    /// "12 min" from Maps, "about 12 min" when estimated.
+    /// "12 min" from Maps, "about 12 min" when estimated, or why there is no drive time.
     var label: String {
+        if let instead { return instead }
         let text = Format.duration(minutes: minutes)
         return isApproximate ? "about \(text)" : text
     }
 
-    /// Offline estimate from straight-line distance.
+    /// Offline estimate from the straight-line distance, when only that is known.
     static func estimate(meters: Double) -> DriveTime {
         DriveTime(minutes: Geo.roughDriveMinutes(distanceMeters: meters), isApproximate: true)
+    }
+
+    /// Offline estimate between two points, round the mountains and never across the sea.
+    static func estimate(from origin: Coordinate, to destination: Coordinate) -> DriveTime {
+        guard SavedScope.isInNewZealand(origin) == SavedScope.isInNewZealand(destination) else {
+            return DriveTime(minutes: 0, isApproximate: true, instead: "overseas")
+        }
+        guard let minutes = Landmass.drivingMinutes(from: origin, to: destination) else {
+            let sameLand = Landmass.of(origin) == Landmass.of(destination)
+            return DriveTime(minutes: 0, isApproximate: true, instead: sameLand ? "no road" : "by ferry")
+        }
+        return DriveTime(minutes: minutes, isApproximate: true)
     }
 }
 
@@ -54,7 +70,8 @@ final class ETAService {
         if let origin, let entry = cache[hit.id], isFresh(entry, for: origin) {
             return DriveTime(minutes: entry.minutes, isApproximate: false)
         }
-        return .estimate(meters: hit.distanceMeters)
+        guard let origin else { return .estimate(meters: hit.distanceMeters) }
+        return .estimate(from: origin, to: hit.place.coordinate)
     }
 
     /// Fetches Maps ETAs for the first `batchSize` hits that do not have a fresh one.

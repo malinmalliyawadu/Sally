@@ -137,7 +137,10 @@ extension LocationProvider: CLLocationManagerDelegate {
             guard pinned == nil else { return }
             switch status {
             case .authorizedWhenInUse, .authorizedAlways:
-                beginLocating()
+                // Only once `start()` asked for it. The trip recorder shares this
+                // authorisation, and a background relaunch to deliver a visit must not start
+                // location updates.
+                if state != .idle { beginLocating() }
             case .denied:
                 state = .denied
             case .restricted:

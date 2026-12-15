@@ -44,42 +44,42 @@ struct CarPlayContentTests {
         return input
     }
 
-    // MARK: Now
+    // MARK: Today
 
-    @Test func `Now lists the four answers with the phone's words`() {
-        let list = CarPlayContent.now(input(), limits: limits)
+    @Test func `Today lists the four answers with the phone's words`() {
+        let list = CarPlayContent.today(input(), limits: limits)
         let answers = list.sections[0]
         #expect(answers.header == "Near Taupō")
         #expect(answers.items.map(\.text) == ["Snap Fitness Taupō", "Reids Farm", "PAK'nSAVE Taupō", "Diesel"])
         #expect(answers.items.map(\.detail) == [
             "Shower, 1.9 km, open 24 hours",
-            "Sleep, 4.2 km, free",
+            "Sleep, 4.2 km, free, check the signs on site",
             "Food, 2.1 km, open until 10 pm",
             "Nothing nearby",
         ])
-        #expect(answers.items.map(\.artwork) == Essential.allCases.map { .serviceTile(symbol: $0.symbolName) })
+        #expect(answers.items.map(\.artwork) == Essential.allCases.map { .spot(symbol: $0.symbolName) })
         #expect(answers.items[0].action == .go(.place(gym, distanceMeters: 1_850)))
         #expect(!answers.items[3].isEnabled)
     }
 
-    @Test func `Now says when the phone is planning around a town`() {
+    @Test func `Today says when the phone is planning around a town`() {
         var planning = input()
         planning.area = .planning("Wānaka")
-        #expect(CarPlayContent.now(planning, limits: limits).sections[0].header == "Planning around Wānaka")
+        #expect(CarPlayContent.today(planning, limits: limits).sections[0].header == "Planning around Wānaka")
     }
 
-    @Test func `Now says when it is measuring from the last known position`() {
+    @Test func `Today says when it is measuring from the last known position`() {
         var stale = input()
         stale.area = .lastKnown("Taupō")
-        #expect(CarPlayContent.now(stale, limits: limits).sections[0].header == "Last known, near Taupō")
+        #expect(CarPlayContent.today(stale, limits: limits).sections[0].header == "Last known, near Taupō")
     }
 
-    @Test func `Tonight follows the phone's Tonight card and opens Sleep`() {
+    @Test func `Tonight's light follows the phone's words and opens Sleep`() {
         let sun = SunTimes(
             sunrise: now.addingTimeInterval(-8 * 3600), sunset: now.addingTimeInterval(6 * 3600 + 47 * 60),
             dusk: now.addingTimeInterval(7 * 3600 + 20 * 60)
         )
-        let list = CarPlayContent.now(input(sun: sun), limits: limits)
+        let list = CarPlayContent.today(input(sun: sun), limits: limits)
         let tonight = try! #require(list.sections.last)
         #expect(tonight.header == "Tonight")
         #expect(tonight.items.first?.text == "Dark in 7 h 20 min")
@@ -103,7 +103,7 @@ struct CarPlayContentTests {
     }
 
     @Test(arguments: [
-        (CarPlayInput.Status.readingData, "Reading the signs", true),
+        (CarPlayInput.Status.readingData, "Working out what is near", true),
         (.findingLocation, "Finding where you are", true),
         (.needsPermission, "Open Sally on your iPhone", false),
         (.noFix, "No location yet", false),
@@ -112,7 +112,7 @@ struct CarPlayContentTests {
     ])
     func `Lists say why they are empty`(status: CarPlayInput.Status, title: String, spinner: Bool) {
         for list in [
-            CarPlayContent.now(input(status: status), limits: limits),
+            CarPlayContent.today(input(status: status), limits: limits),
             CarPlayContent.saved(input(status: status), limits: limits),
             CarPlayContent.category(.food, input(status: status), limits: limits),
         ] {
@@ -149,7 +149,7 @@ struct CarPlayContentTests {
         let items = list.sections[0].items
         #expect(items.map(\.text) == ["Reids Farm", "Huka Falls"])
         #expect(items[1].detail == "About 3.0 km, Want to go")
-        #expect(items[1].artwork == .serviceTile(symbol: SavedItem(pin: pin).symbol))
+        #expect(items[1].artwork == .spot(symbol: SavedItem(pin: pin).symbol))
         if case .go(let destination) = items[1].action {
             #expect(destination.isApproximate)
         } else {
@@ -203,7 +203,7 @@ struct CarPlayContentTests {
     }
 
     @Test func `The permission state points at the phone`() {
-        let list = CarPlayContent.now(input(status: .needsPermission), limits: limits)
+        let list = CarPlayContent.today(input(status: .needsPermission), limits: limits)
         #expect(list.emptyTitle == "Open Sally on your iPhone")
         #expect(list.emptySubtitle == "Allow location there, then Sally shows what is nearest.")
         #expect(!list.showsSpinnerWhileEmpty)
@@ -220,7 +220,7 @@ struct CarPlayContentTests {
     @Test func `A category list says how it is ordered`() {
         let sleep = CarPlayContent.category(.sleep, input(), limits: limits)
         #expect(sleep.sections[0].header == "Free first, then nearest")
-        #expect(sleep.sections[0].items[0].detail == "4.2 km, free")
+        #expect(sleep.sections[0].items[0].detail == "4.2 km, free, check the signs on site")
 
         let toilets = CarPlayContent.category(.toilet, input(), limits: limits)
         #expect(toilets.sections[0].header == "Nearest first")
@@ -249,50 +249,30 @@ struct CarPlayContentTests {
     @Test func `Moving keeps the shape so rows update in place`() {
         var moved = input()
         moved.answers[.shower] = [PlaceHit(place: gym, distanceMeters: 1_200)]
-        let before = CarPlayContent.now(input(), limits: limits)
-        let after = CarPlayContent.now(moved, limits: limits)
+        let before = CarPlayContent.today(input(), limits: limits)
+        let after = CarPlayContent.today(moved, limits: limits)
         #expect(before != after)
         #expect(before.hasSameShape(as: after))
 
         var elsewhere = moved
         elsewhere.area = .near("Tūrangi")
-        #expect(!before.hasSameShape(as: CarPlayContent.now(elsewhere, limits: limits)))
+        #expect(!before.hasSameShape(as: CarPlayContent.today(elsewhere, limits: limits)))
     }
 
-    @Test func `Discover mirrors the phone's board, then more of each kind`() throws {
+    @Test func `Places show their photo where Sally has one, otherwise an ink spot`() {
         let falls = Place(id: "osm:falls", kind: .waterfall, name: "Huka Falls", lat: -38.65, lon: 176.09, source: .osm)
-        let pool = Place(id: "osm:pool", kind: .hotPool, name: "Otumuheke Stream", lat: -38.66, lon: 176.08, source: .osm)
-        var ready = input()
-        ready.discover = CarPlayInput.Discover(
-            board: [DiscoverPick(hit: PlaceHit(place: falls, distanceMeters: 4_200), listNote: "On your Want to go list")],
-            sections: [(header: "Hot pools", picks: [DiscoverPick(hit: PlaceHit(place: pool, distanceMeters: 3_100))])]
-        )
-        let list = CarPlayContent.discover(ready, limits: limits)
-        #expect(list.sections.map(\.header) == ["Worth a stop", "Hot pools"])
-        let row = try #require(list.sections.first?.items.first)
-        #expect(row.text == "Huka Falls")
-        #expect(row.detail == "Waterfall, 4.2 km, on your Want to go list")
-        #expect(row.artwork == .scenicTile(symbol: falls.discoverySymbol))
-        #expect(row.action == .go(.place(falls, distanceMeters: 4_200)))
-
-        var empty = input()
-        empty.discover = CarPlayInput.Discover()
-        #expect(CarPlayContent.discover(empty, limits: limits).emptyTitle == "Nothing to see within 25 km")
-        #expect(CarPlayContent.discover(input(), limits: limits).emptyTitle == CarPlayContent.statusList(.readingData).emptyTitle)
-        #expect(CarPlayContent.discover(input(status: .noFix), limits: limits).emptyTitle == "No location yet")
+        #expect(CarPlayContent.tile(for: falls, photoIDs: ["osm:falls"]) == .photo(placeID: "osm:falls", symbol: falls.discoverySymbol))
+        #expect(CarPlayContent.tile(for: falls, photoIDs: []) == .spot(symbol: falls.discoverySymbol))
+        #expect(CarPlayContent.tile(for: gym, photoIDs: []) == .spot(symbol: gym.symbolName))
     }
 
-    @Test func `Scenic places keep brown tiles and services blue`() {
-        let falls = Place(id: "osm:falls", kind: .waterfall, name: "Huka Falls", lat: -38.65, lon: 176.09, source: .osm)
-        #expect(CarPlayArtwork.tile(for: falls) == .scenicTile(symbol: falls.discoverySymbol))
-        #expect(CarPlayArtwork.tile(for: gym) == .serviceTile(symbol: gym.symbolName))
-    }
-
-    @Test func `Tabs keep Now first when the car allows fewer`() {
-        #expect(CarPlayTab.shown(maximum: 4) == [.now, .discover, .saved, .find])
-        #expect(CarPlayTab.shown(maximum: 3) == [.now, .saved, .find])
-        #expect(CarPlayTab.shown(maximum: 2) == [.now, .saved])
-        #expect(CarPlayTab.shown(maximum: 0) == [.now])
+    @Test func `Tabs keep Today first when the car allows fewer`() {
+        #expect(CarPlayTab.allCases == [.today, .saved, .find])
+        #expect(CarPlayTab.shown(maximum: 4) == [.today, .saved, .find])
+        #expect(CarPlayTab.shown(maximum: 2) == [.today, .saved])
+        #expect(CarPlayTab.shown(maximum: 0) == [.today])
+        #expect(CarPlayTab.today.title == AppTab.today.title)
+        #expect(CarPlayTab.today.symbol == AppTab.today.symbol)
     }
 
     // MARK: Details and directions
@@ -357,7 +337,7 @@ struct CarPlayContentTests {
 
     @Test func `Nothing CarPlay says contains an em dash`() {
         let lists = [
-            CarPlayContent.now(input(), limits: limits),
+            CarPlayContent.today(input(), limits: limits),
             CarPlayContent.find(input(), limits: limits),
             CarPlayContent.saved(input(), limits: limits),
         ] + PlaceCategory.allCases.map { CarPlayContent.category($0, input(), limits: limits) }

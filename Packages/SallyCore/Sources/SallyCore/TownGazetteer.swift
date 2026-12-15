@@ -48,11 +48,18 @@ public struct TownGazetteer: Sendable {
     private let grid: SpatialGrid
     /// Folded (lowercased, macrons and other diacritics removed) names, parallel to `towns`.
     private let foldedNames: [String]
+    private let foldedNameSet: Set<String>
 
     public init(towns: [Town]) {
         self.towns = towns
         grid = SpatialGrid(indices: Array(towns.indices)) { towns[$0].coordinate }
         foldedNames = towns.map { Self.fold($0.name) }
+        foldedNameSet = Set(foldedNames)
+    }
+
+    /// True when some town has exactly this name, ignoring case and macrons.
+    public func hasTown(named name: String) -> Bool {
+        foldedNameSet.contains(Self.fold(name))
     }
 
     public static func load(from url: URL) throws -> TownGazetteer {

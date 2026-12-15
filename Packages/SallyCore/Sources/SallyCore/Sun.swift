@@ -110,11 +110,84 @@ public enum Sun {
     }
 }
 
+// MARK: - Where the sun is
+
+/// Where the sun is in the sky from a place on the ground, in degrees.
+public struct SunPosition: Hashable, Sendable {
+    /// Compass direction from true north, clockwise, 0 to 360. In New Zealand the midday sun
+    /// is due north (0).
+    public let azimuth: Double
+    /// Height of the sun's centre above the horizon, geometric (no refraction). Negative
+    /// below the horizon; about -0.83 at sunrise and sunset as `Sun.times` defines them,
+    /// -6 at civil dawn and dusk.
+    public let altitude: Double
+
+    public init(azimuth: Double, altitude: Double) {
+        self.azimuth = azimuth
+        self.altitude = altitude
+    }
+
+    /// True while any part of the sun is above the horizon (refraction included).
+    public var isUp: Bool { altitude > -(Sun.officialZenith - 90) }
+}
+
+public extension Sun {
+    /// The sun's azimuth and altitude at an instant, seen from a coordinate.
+    ///
+    /// The same NOAA equations as `times(on:at:calendar:)` (declination, equation of time,
+    /// then the hour angle), so the two always agree: at `times(...).sunrise` the altitude is
+    /// -0.83 degrees. Good to about a tenth of a degree.
+    static func position(at coordinate: Coordinate, on date: Date) -> SunPosition {
+        let p = SolarPosition(at: date)
+        let utcMinutes = date.timeIntervalSince1970.truncatingRemainder(dividingBy: 86_400) / 60
+        let trueSolarMinutes = utcMinutes + p.equationOfTimeMinutes + 4 * coordinate.lon
+        let hourAngle = trueSolarMinutes / 4 - 180
+        let sky = Sky.horizontal(
+            hourAngleDegrees: hourAngle, declinationDegrees: p.declinationDegrees, latitude: coordinate.lat
+        )
+        return SunPosition(azimuth: sky.azimuth, altitude: sky.altitude)
+    }
+}
+
+/// Shared spherical astronomy for the sun and the moon.
+enum Sky {
+    static func rad(_ d: Double) -> Double { d * .pi / 180 }
+    static func deg(_ r: Double) -> Double { r * 180 / .pi }
+
+    /// An angle wrapped into 0..<360.
+    static func normalised(_ degrees: Double) -> Double {
+        let r = degrees.truncatingRemainder(dividingBy: 360)
+        return r < 0 ? r + 360 : r
+    }
+
+    /// Julian day for an instant (UT; the few seconds of TT minus UT do not matter here).
+    static func julianDay(_ date: Date) -> Double {
+        date.timeIntervalSince1970 / 86_400 + 2_440_587.5
+    }
+
+    /// Azimuth (from north, clockwise) and altitude for a body at an hour angle and
+    /// declination, seen from a latitude.
+    static func horizontal(
+        hourAngleDegrees: Double, declinationDegrees: Double, latitude: Double
+    ) -> (azimuth: Double, altitude: Double) {
+        let h = rad(hourAngleDegrees)
+        let delta = rad(declinationDegrees)
+        let phi = rad(latitude)
+        let sinAlt = sin(phi) * sin(delta) + cos(phi) * cos(delta) * cos(h)
+        let altitude = deg(asin(min(1, max(-1, sinAlt))))
+        // Measured from south, westward; turned to from north, clockwise.
+        let fromSouth = atan2(sin(h), cos(h) * sin(phi) - tan(delta) * cos(phi))
+        return (normalised(deg(fromSouth) + 180), altitude)
+    }
+}
+
 /// The sun's declination and the equation of time at an instant, from the NOAA solar
 /// calculator equations.
 struct SolarPosition {
     let declinationDegrees: Double
     let equationOfTimeMinutes: Double
+    /// The sun's apparent ecliptic longitude, for the moon's phase.
+    let apparentLongitudeDegrees: Double
 
     init(at date: Date) {
         let jd = date.timeIntervalSince1970 / 86_400 + 2_440_587.5
@@ -134,6 +207,7 @@ struct SolarPosition {
         let meanObliq = 23 + (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60
         let obliq = meanObliq + 0.00256 * cos(rad(omega))
         declinationDegrees = deg(asin(sin(rad(obliq)) * sin(rad(appLong))))
+        apparentLongitudeDegrees = Sky.normalised(appLong)
 
         let y = pow(tan(rad(obliq / 2)), 2)
         let eqTime = y * sin(2 * rad(l0))

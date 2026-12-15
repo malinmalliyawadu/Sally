@@ -322,9 +322,23 @@ public extension Place {
         return openStatus(at: date, calendar: calendar)
     }
 
-    /// The status Sally should show: member access for gyms, public hours for everything
-    /// else.
+    /// The status Sally should show: member access for gyms and public hours for everything
+    /// else, except that a camp is never open or closed by the clock: its daily hours are the
+    /// office's and say nothing about staying the night. Shut for days on end, it is closed.
     func usableStatus(at date: Date, calendar: Calendar = .newZealand) -> OpenStatus {
-        kind == .gym ? memberStatus(at: date, calendar: calendar) : openStatus(at: date, calendar: calendar)
+        switch kind {
+        case .gym: memberStatus(at: date, calendar: calendar)
+        case .camp: seasonalStatus(at: date, calendar: calendar)
+        default: openStatus(at: date, calendar: calendar)
+        }
+    }
+
+    /// Closed when it does not open again within three days (a long weekend for an office),
+    /// otherwise unknown.
+    private func seasonalStatus(at date: Date, calendar: Calendar) -> OpenStatus {
+        let status = openStatus(at: date, calendar: calendar)
+        guard case .closed(let opensAt) = status else { return .unknown }
+        if let opensAt, opensAt.timeIntervalSince(date) <= 3 * 86_400 { return .unknown }
+        return status
     }
 }

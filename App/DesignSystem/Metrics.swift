@@ -21,23 +21,18 @@ enum Space {
     static let xl: CGFloat = 32
 }
 
-/// Corner radii. Nested shapes subtract their inset so curves stay concentric, as a sign's
-/// keyline follows the panel edge.
+/// Corner radii, always with the continuous style.
 enum Radius {
-    /// Sign board panel.
-    static let board: CGFloat = 20
-    /// Keyline inset from a board or tile edge.
-    static let keylineInset: CGFloat = 5
-    /// Keyline stroke width on the board.
-    static let keylineWidth: CGFloat = 2.5
+    /// Solid panels laid on art.
+    static let panel: CGFloat = 22
     /// Cards on quiet surfaces.
     static let card: CGFloat = 16
+    /// Buttons with a face: detail actions, keypad keys.
+    static let tile: CGFloat = 14
+    /// Small photos inside a panel or row.
+    static let thumb: CGFloat = 12
     /// Status plates and chips.
     static let plate: CGFloat = 6
-    /// The radius for a shape inset by `inset` inside one with radius `outer`.
-    static func concentric(_ outer: CGFloat, inset: CGFloat) -> CGFloat {
-        max(0, outer - inset)
-    }
 }
 
 /// Minimum hit target, from the HIG.

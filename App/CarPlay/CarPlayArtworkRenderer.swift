@@ -1,106 +1,142 @@
 import SwiftUI
 import UIKit
 
-/// Draws list-row artwork for the car's screen: the blue service tile (the phone's
-/// `ServiceTile`, small size, scaled to the row) and plain pictograms.
+/// Draws list-row artwork for the car's screen, in the poster's flat inks, as the phone's
+/// tiles draw it:
+/// - `.spot`: an ink spot with a paper pictogram (`ServiceTile`, ink tone);
+/// - `.lamp`: a sunlight spot with an ink pictogram (`ServiceTile`, lamp tone);
+/// - `.photo`: the place's bundled photo in a rounded square (`PlaceTile`).
 ///
 /// Images are drawn at exactly `CPListItem.maximumImageSize`, at the car display's own scale
 /// (`CPInterfaceController.carTraitCollection.displayScale`, never the phone's), as the
 /// CarPlay Developer Guide asks. Flat colour only: no gradients, no shadows.
 ///
-/// Service tiles are sign sheeting, so they are the same in light and dark, like a real
-/// sign; the white keyline keeps the blue edge crisp on both backgrounds. Plain pictograms
-/// carry a light and a dark rendering in one `UIImageAsset`, so CarPlay picks the right one
-/// when the car switches appearance without Sally rebuilding anything.
+/// Each image carries a light and a dark rendering in one `UIImageAsset`, so CarPlay picks
+/// the right one when the car switches appearance without Sally rebuilding anything. The
+/// ink spot lifts to the phone's dark ink on a dark screen, as `ServiceTile` does.
+///
+/// Photos decode off the main thread. Until one has, its row shows the place's spot, and
+/// `photoDidLoad` runs once it is ready so the lists can swap it in.
 ///
 /// Every image is cached, so updating a list as the van moves draws nothing new.
 @MainActor
 final class CarPlayArtworkRenderer {
     let size: CGSize
     let scale: CGFloat
-    private var cache: [CarPlayArtwork: UIImage] = [:]
+    /// Runs when a photo has decoded and `image(for:)` will now return it.
+    var photoDidLoad: (() -> Void)?
 
-    init(size: CGSize, scale: CGFloat) {
+    private let photos: PhotoCatalog
+    private var cache: [CarPlayArtwork: UIImage] = [:]
+    /// Photos asked for once each: decoding or decoded, or failed and left as their spot.
+    private var requested: Set<String> = []
+
+    init(size: CGSize, scale: CGFloat, photos: PhotoCatalog = .shared) {
         self.size = size
         self.scale = max(1, scale)
+        self.photos = photos
     }
 
     func image(for artwork: CarPlayArtwork) -> UIImage? {
         if let cached = cache[artwork] { return cached }
-        let image: UIImage? = switch artwork {
-        case .serviceTile(let symbol): tile(symbol, sheeting: Tile.blue)
-        case .scenicTile(let symbol): tile(symbol, sheeting: Tile.brown)
-        case .glyph(let symbol): glyph(symbol)
+        switch artwork {
+        case .spot(let symbol):
+            let image = spot(symbol, fill: (Ink.spotLight, Ink.spotDark), glyph: Ink.paper)
+            cache[artwork] = image
+            return image
+        case .lamp(let symbol):
+            let image = spot(symbol, fill: (Ink.sunlight, Ink.sunlight), glyph: Ink.keyInk)
+            cache[artwork] = image
+            return image
+        case .photo(let placeID, let symbol):
+            loadPhoto(placeID, as: artwork)
+            return image(for: .spot(symbol: symbol))
         }
-        cache[artwork] = image
-        return image
     }
 
     // MARK: Drawing
 
-    /// `ServiceTile` small: 32 pt side, 7 pt radius, keyline 2.5 pt in and 1.25 pt wide,
-    /// 14 pt bold pictogram. Every measure scales with the side, so the tile keeps its
-    /// proportions in any car.
-    private enum Tile {
-        static let side: CGFloat = 32
-        static let radius: CGFloat = 7
-        static let keylineInset: CGFloat = 2.5
-        static let keylineWidth: CGFloat = 1.25
-        static let glyph: CGFloat = 14
-        static let blue = UIColor(Color.signBlue)
-        static let brown = UIColor(Color.signBrown)
-        static let white = UIColor(Color.signWhite)
+    /// The phone's measures, as fractions of the side so every car keeps the proportions:
+    /// `ServiceTile` small is a 42 pt spot with an 18 pt bold pictogram, and `PlaceTile`
+    /// rounds a photo's corners by 0.26 of its side.
+    private enum Measure {
+        static let glyph: CGFloat = 18.0 / 42.0
+        static let photoRadius: CGFloat = 0.26
     }
 
-    /// A sign tile: blue sheeting for services, brown for scenic places, as on the road.
-    private func tile(_ symbol: String, sheeting: UIColor) -> UIImage? {
-        let side = min(size.width, size.height)
-        guard side > 0 else { return nil }
-        let k = side / Tile.side
-        let rect = CGRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
-        let pictogram = symbolImage(symbol, pointSize: Tile.glyph * k, weight: .bold, color: Tile.white)
-        return render { _ in
-            sheeting.setFill()
-            UIBezierPath(roundedRect: rect, cornerRadius: Tile.radius * k).fill()
-
-            let inset = Tile.keylineInset * k
-            let lineWidth = Tile.keylineWidth * k
-            // Stroke on the centre line of the keyline band so it sits fully inside the inset.
-            let keyline = rect.insetBy(dx: inset + lineWidth / 2, dy: inset + lineWidth / 2)
-            let keylineRadius = max(0, Tile.radius * k - inset - lineWidth / 2)
-            let path = UIBezierPath(roundedRect: keyline, cornerRadius: keylineRadius)
-            path.lineWidth = lineWidth
-            Tile.white.setStroke()
-            path.stroke()
-
-            pictogram.map { Self.drawCentered($0, in: rect) }
-        }
+    private enum Ink {
+        static let spotLight = UIColor(Color.keyInk)
+        static let spotDark = UIColor(Color.keyInkRule)
+        static let sunlight = UIColor(Color.sunlight)
+        static let keyInk = UIColor(Color.keyInk)
+        static let paper = UIColor(Color.paper)
     }
 
-    /// A plain pictogram in the legend colour of each appearance, sized like a tile's.
-    private func glyph(_ symbol: String) -> UIImage? {
+    private var square: CGRect {
         let side = min(size.width, size.height)
-        guard side > 0 else { return nil }
-        let rect = CGRect(origin: .zero, size: size)
-        let pointSize = side * 0.58
-        let asset = UIImageAsset()
-        for (style, hex) in [(UIUserInterfaceStyle.light, UInt32(0x14171A)), (.dark, UInt32(0xF2F3F0))] {
-            guard let pictogram = symbolImage(symbol, pointSize: pointSize, weight: .semibold, color: UIColor(hex: hex)) else { return nil }
-            let image = render { _ in Self.drawCentered(pictogram, in: rect) }
-            let traits = UITraitCollection { traits in
-                traits.userInterfaceStyle = style
-                traits.displayScale = scale
+        return CGRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
+    }
+
+    /// A round spot of flat ink with a pictogram centred on it.
+    private func spot(_ symbol: String, fill: (light: UIColor, dark: UIColor), glyph: UIColor) -> UIImage? {
+        let rect = square
+        guard rect.width > 0,
+              let pictogram = symbolImage(symbol, pointSize: rect.width * Measure.glyph, color: glyph) else { return nil }
+        return appearances { style in
+            render { _ in
+                (style == .dark ? fill.dark : fill.light).setFill()
+                UIBezierPath(ovalIn: rect).fill()
+                Self.drawCentered(pictogram, in: rect)
             }
-            asset.register(image, with: traits)
         }
-        return asset.image(with: UITraitCollection { traits in
-            traits.userInterfaceStyle = .light
-            traits.displayScale = scale
-        })
     }
 
-    private func symbolImage(_ symbol: String, pointSize: CGFloat, weight: UIImage.SymbolWeight, color: UIColor) -> UIImage? {
-        let configuration = UIImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
+    /// A photo filling a rounded square, cropped to its centre.
+    private func photoTile(_ picture: UIImage) -> UIImage? {
+        let rect = square
+        guard rect.width > 0, picture.size.width > 0, picture.size.height > 0 else { return nil }
+        let fill = max(rect.width / picture.size.width, rect.height / picture.size.height)
+        let drawn = CGSize(width: picture.size.width * fill, height: picture.size.height * fill)
+        let frame = CGRect(x: rect.midX - drawn.width / 2, y: rect.midY - drawn.height / 2, width: drawn.width, height: drawn.height)
+        let image = render { _ in
+            UIBezierPath(roundedRect: rect, cornerRadius: rect.width * Measure.photoRadius).addClip()
+            picture.draw(in: frame)
+        }
+        // A photo is the same in both appearances; registering both keeps it in one asset.
+        return appearances { _ in image }
+    }
+
+    private func loadPhoto(_ placeID: String, as artwork: CarPlayArtwork) {
+        guard !requested.contains(placeID), let photo = photos.photo(for: placeID) else { return }
+        requested.insert(placeID)
+        let pixels = Int((square.width * scale).rounded(.up))
+        Task { [weak self, photos] in
+            let picture = await photos.image(photo, maxPixels: max(pixels * 2, 1))
+            guard let self, let picture, let tile = self.photoTile(picture) else { return }
+            self.cache[artwork] = tile
+            self.photoDidLoad?()
+        }
+    }
+
+    /// One image holding a rendering per appearance, at the car's scale.
+    private func appearances(_ draw: (UIUserInterfaceStyle) -> UIImage?) -> UIImage? {
+        let asset = UIImageAsset()
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            guard let image = draw(style) else { return nil }
+            asset.register(image, with: traits(style))
+        }
+        return asset.image(with: traits(.light))
+    }
+
+    private func traits(_ style: UIUserInterfaceStyle) -> UITraitCollection {
+        UITraitCollection { traits in
+            traits.userInterfaceStyle = style
+            traits.displayScale = scale
+        }
+    }
+
+    private func symbolImage(_ symbol: String, pointSize: CGFloat, color: UIColor) -> UIImage? {
+        let configuration = UIImage.SymbolConfiguration(pointSize: pointSize, weight: .bold)
         return UIImage(systemName: symbol, withConfiguration: configuration)?
             .withTintColor(color, renderingMode: .alwaysOriginal)
     }

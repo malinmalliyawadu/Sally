@@ -110,34 +110,52 @@ public enum DieselRanking {
 
 /// How Sally orders camps.
 ///
-/// Like `DieselRanking`: each camp gets an effective distance, its real distance plus a
-/// handicap, and camps are ranked by that. `PlaceHit.distanceMeters` stays the real distance.
+/// Like `DieselRanking`: each camp gets an effective distance and camps are ranked by it.
+/// `PlaceHit.distanceMeters` stays the real distance.
 ///
-/// With `TravelProfile.preferFreeCamps` on (the default) the handicap is for what a camp is
-/// likely to cost: free and legal first, then proper camps. A free site wins unless a paid one
-/// is much closer: a holiday park must be more than 10 km closer than a free site to rank
-/// ahead of it, a paid DOC campsite more than 4 km closer.
+/// With `TravelProfile.preferFreeCamps` on (the default) the effective distance is the road
+/// distance (the straight legs through the passes, see `Landmass.drivingLegsMeters`) made
+/// longer by what a camp is likely to cost: a share of the distance plus a fixed amount.
+/// Malin's rule is that a free site outranks a paid one unless it is much further away, and
+/// "much further" grows with the distance: straight lines underrate a winding road (from
+/// Wellington the paid Catchpool site at 14 km is 40 minutes by road; free Ngatitoa Domain at
+/// 22 km is 20 minutes on the motorway). So
+/// - a paid DOC site or NZMCA park counts as 1.3 times as far plus 5 km,
+/// - a camp whose fee is unknown 1.3 times plus 7 km,
+/// - a holiday park or other paid camp 1.4 times plus 10 km,
+/// - a free site as far as it is.
 ///
 /// Places that let vans stay but are not campgrounds (`CampInfo.isMarginal`: a paid car park,
 /// a motel with a few powered sites, a pub, a club, a showground) are real options but
 /// marginal for sleeping, so they always carry the marginal handicap, whichever way the
-/// profile ranks: one must be more than 15 km closer than a holiday park, and more than 25 km
-/// closer than a free site, to lead. With `preferFreeCamps` off, everything else is nearest
-/// first.
+/// profile ranks. With `preferFreeCamps` off, everything else is strictly nearest first, by
+/// straight line, as before.
+///
+/// Everything here is offline and fixed for a place: a drive time fetched later never
+/// changes the order.
 public enum CampRanking {
     /// Free sites (freedom camping, free DOC sites), whatever their type.
     public static let freeHandicapMeters: Double = 0
     /// Paid DOC campsites and paid NZMCA parks: cheap, a few dollars to about $20 a night.
-    public static let lowCostHandicapMeters: Double = 4_000
+    public static let lowCostHandicapMeters: Double = 5_000
     /// Camps whose fee is unknown, and camps with no camp details.
-    public static let unknownFeeHandicapMeters: Double = 6_000
+    public static let unknownFeeHandicapMeters: Double = 7_000
     /// Every other paid camp: holiday parks and commercial campgrounds.
     public static let paidHandicapMeters: Double = 10_000
     /// Places that are not campgrounds and cost money or may (see `CampInfo.isMarginal`).
     public static let marginalHandicapMeters: Double = 25_000
 
-    /// The cost handicap for a camp's details, used when free camps are preferred. Nil (no
-    /// details) counts as fee unknown. Marginal places get `marginalHandicapMeters`.
+    /// The share of the distance added for cost, by the same classes.
+    public static let lowCostDistanceShare = 0.3
+    public static let unknownFeeDistanceShare = 0.3
+    public static let paidDistanceShare = 0.4
+
+    /// Added to a camp no road reaches (another island) so it sinks below every camp that one
+    /// does, without vanishing from the list.
+    public static let noRoadPenaltyMeters: Double = 500_000
+
+    /// The fixed cost handicap for a camp's details, used when free camps are preferred. Nil
+    /// (no details) counts as fee unknown. Marginal places get `marginalHandicapMeters`.
     public static func handicapMeters(for camp: CampInfo?) -> Double {
         guard let camp else { return unknownFeeHandicapMeters }
         if camp.isMarginal { return marginalHandicapMeters }
@@ -152,9 +170,34 @@ public enum CampRanking {
         }
     }
 
-    /// Real distance plus the cost handicap, in metres (free camps preferred).
+    /// The share of the distance added for what a camp is likely to cost. Marginal places
+    /// count as paid.
+    public static func distanceShare(for camp: CampInfo?) -> Double {
+        guard let camp else { return unknownFeeDistanceShare }
+        if camp.isMarginal { return camp.fee == .free ? 0 : paidDistanceShare }
+        switch camp.fee {
+        case .free: return 0
+        case .unknown: return unknownFeeDistanceShare
+        case .paid:
+            switch camp.type {
+            case .doc, .nzmca: return lowCostDistanceShare
+            case .freedom, .holidayPark, .other: return paidDistanceShare
+            }
+        }
+    }
+
+    /// A road distance made longer by the cost, in metres (free camps preferred).
     public static func effectiveDistance(_ distanceMeters: Double, camp: CampInfo?) -> Double {
-        distanceMeters + handicapMeters(for: camp)
+        distanceMeters * (1 + distanceShare(for: camp)) + handicapMeters(for: camp)
+    }
+
+    /// The effective distance from an origin to a camp: over the road legs when a road joins
+    /// them, else the straight line plus `noRoadPenaltyMeters`. Never less than the straight
+    /// line.
+    public static func effectiveDistance(from origin: Coordinate, to place: Place, straightMeters: Double) -> Double {
+        let road = Landmass.drivingLegsMeters(from: origin, to: place.coordinate).map { max($0, straightMeters) }
+            ?? straightMeters + noRoadPenaltyMeters
+        return effectiveDistance(road, camp: place.camp)
     }
 
     /// Real distance plus only the marginal handicap, in metres: the order when free camps
@@ -231,7 +274,7 @@ public extension PlaceCatalog {
             return ranked([.camp], from: origin, limit: limit, within: within) { place, distance in
                 guard profile.canUse(place) else { return nil }
                 return profile.preferFreeCamps
-                    ? CampRanking.effectiveDistance(distance, camp: place.camp)
+                    ? CampRanking.effectiveDistance(from: origin, to: place, straightMeters: distance)
                     : CampRanking.nearestDistance(distance, camp: place.camp)
             }
         case .diesel:

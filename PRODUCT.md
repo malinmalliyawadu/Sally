@@ -38,10 +38,13 @@ maps app for directions:
 
 Public toilets, public showers, dump stations and drinking water ride along as top-ups.
 
-She also has a second job, **Discover**: things worth pulling over for nearby, best first.
+That is the useful half. The other half, asked for on 2026-12-15, is the reason to open her
+every day: Sally should inspire and excite him about van life. So she opens on **what today
+could be**, one idea for the day drawn as a travel poster from the real shape of the land, and
+she keeps **the trip**: where he stayed each night and the trail between, noted automatically.
 
-Success is that he opens Sally, sees the right place and whether it is usable right now, and
-is on his way without opening anything else to check.
+Success is that he opens Sally and wants to go somewhere; and that when he needs a shower, a
+bed, food or diesel, the right place and whether it is usable right now are one tap away.
 
 ## Positioning
 
@@ -53,7 +56,7 @@ New Zealand dataset is on the phone.
 ## Operating Context
 
 - Used in and around the van, in daylight and at night, often outside mobile coverage.
-- Two screens: the iPhone in portrait, and a CarPlay companion that mirrors its tabs.
+- Two screens: the iPhone in portrait, and a CarPlay companion made of lists.
 - Navigation always happens elsewhere. Directions open in Apple Maps, Google Maps or Waze,
   whichever he picked, and land on the route options rather than a place card wherever the
   maps app allows it.
@@ -67,9 +70,13 @@ New Zealand dataset is on the phone.
 
 **Confirmed shape**
 
-- Four tabs: Now, Discover, Saved, Search. There is no tab per category. Search stands apart
-  from the other three and is where finding happens.
-- A dashboard, not a map. There is no map canvas on the phone or in CarPlay.
+- Four tabs: Today, Map, Trip, Search. There is no tab per category. Search stands apart from
+  the other three; it is where names, lists and his own places are looked up.
+- Today opens on a poster, not a dashboard and not the log. Chosen 2026-12-15.
+- The Map is Sally's own 3D relief of New Zealand, drawn offline. Never Apple or Google tiles.
+  CarPlay has no map.
+- The trip log is automatic. It needs the Always location permission, and it never leaves the
+  phone.
 - Sleep ranks free sites ahead of paid ones unless they are much further away. Confirmed
   2026-12-15. A setting switches to strictly nearest first.
 - Saved holds both places he saved from the dataset and his own pins, nearest first with a
@@ -117,8 +124,10 @@ New Zealand dataset is on the phone.
 - Never use the em dash character. Use a plain hyphen.
 - It must look impressive, with "massive wow factor" and delightful motion.
 - No gradients. He has rejected them on two earlier projects.
-- An established design system, based on New Zealand road signs, is written down in
-  `CLAUDE.md` and built in `App/DesignSystem`. New work extends it.
+- The look is the New Zealand travel poster: flat inks, real land, big Gabarito lettering, and
+  Sally herself as a white Mercedes Sprinter. He chose it on 2026-12-15 over the road-sign
+  design it replaced, which he found "boring and too functional". It is written down in
+  `CLAUDE.md` and built in `App/DesignSystem` and `App/Land`. New work extends it.
 
 ## Evidence on Hand
 
@@ -130,10 +139,13 @@ Real data, bundled in `App/Resources` and generated 2026-12-15:
 - `discover.json`: 4,134 things to see. Walks, sights, viewpoints, beaches, waterfalls, hot
   pools and swimming spots.
 - `towns.json`: 2,710 towns and localities.
+- `Land/`: the height of the whole country, its coast, lakes, rivers, main roads and peaks.
+- `Photos/` and `photos.json`: 179 openly licensed Wikimedia Commons photos covering 186 places,
+  each with its photographer, licence and source page.
 
 Sources are OpenStreetMap contributors (ODbL), the Department of Conservation (CC BY 4.0),
-councils (CC BY 4.0), and the Snap Fitness and CityFitness club listings. Attribution is owed
-and shown in Settings.
+councils (CC BY 4.0), the Snap Fitness and CityFitness club listings, the AWS Open Data Terrain
+Tiles, and the photographers on Wikimedia Commons. Attribution is owed and shown in Settings.
 
 Not on hand, and not to be invented: live fuel prices, guaranteed camping permission, user
 reviews or ratings, and testimonials. The interface carries no demo or sample data. His
@@ -142,8 +154,8 @@ or its tests.
 
 ## Product Principles
 
-1. **Answer first.** The nearest usable place and its distance come before any choosing,
-   filtering or explaining.
+1. **Inspire first, answer in one tap.** Today leads with somewhere to go. The four needs, with
+   the nearest usable place and its distance, are always one tap from it.
 2. **Usable beats near.** Open now, a gym he can get into, a camp the van qualifies for and a
    cheaper fill all matter as much as distance.
 3. **No signal is normal.** Anything that only works online is a bonus, never the answer.

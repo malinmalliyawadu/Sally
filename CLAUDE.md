@@ -1,8 +1,9 @@
 # Sally
 
 Sally is Malin's van. This is the app he uses while travelling New Zealand in her: a native
-iPhone app with a CarPlay companion that answers four questions from wherever he is, in two
-seconds, and then hands off to Maps.
+iPhone app with a CarPlay companion. She opens on **what today could be**: one idea for the day,
+drawn as a travel poster from the real shape of the land. And she answers four questions from
+wherever he is, in two seconds, then hands off to Maps.
 
 1. **Shower** - nearest gym he is a member of (Snap Fitness, CityFitness) for a workout, a
    shower and a toilet.
@@ -12,43 +13,66 @@ seconds, and then hands off to Maps.
 
 Top-ups ride along: public toilets, public showers, dump stations, drinking water.
 
-One more job, asked for on 2026-12-15:
+Two more jobs, asked for on 2026-12-15:
 
-- **Discover** - things worth pulling over for near where he is: walks, viewpoints,
-  waterfalls, hot pools, beaches, sights, and the places on his own Google Maps lists.
-  Recommendations, best first, not a dump of everything.
+- **Ideas** - things worth pulling over for near where he is: walks, viewpoints, waterfalls,
+  hot pools, beaches, sights, and the places on his own Google Maps lists. Recommendations,
+  best first, not a dump of everything.
+- **The trip** - Sally keeps the log herself: where he stayed each night, and the trail
+  between. Stored only on the phone.
 
 ## Decisions Malin made (do not relitigate)
 
+**The redesign, 2026-12-15.** He called the first design (road signs, a dashboard, four tabs)
+"quite boring and too functional" and asked for "massive wow-factor" that "inspires and
+excites me everyday about van life", from scratch, information architecture included, with
+nothing to keep. From three mockups he chose "A poster a day" with "The living map" as its map.
+These replace every earlier decision about screens, tabs and looks:
+
+- **Opens on what today could be.** Not the land around him, not the log: an idea for the day.
+- **There is a map now**: Sally's own 3D relief of New Zealand, drawn by us, offline. It is not
+  MapKit and never shows Apple or Google tiles. Directions still always open in the Maps app.
+- **The trip log is automatic.** Sally notes overnight stops by herself, which needs the Always
+  location permission. No other background tracking, nothing leaves the phone.
+- **Photos**: openly licensed Wikimedia Commons photos for the best few hundred sights, bundled,
+  photographers credited.
+- **Lettering is Gabarito** (he picked it over Shrikhand and Sansita).
+- **Sally is a white Mercedes Sprinter.** Draw her as one.
+
+Still standing from before:
+
 - The app is called **Sally**.
-- **Dashboard, not a map.** No map canvas anywhere on the phone or in CarPlay. Sally shows what
-  is nearest and whether it is usable right now; directions always open in the Maps app.
-- **Four tabs: Now, Discover, Saved, Search.** His words, 2026-12-15: "i don't think the
-  tabs for each category is right - if i want to find stuff we should have it under a
-  search tab", and "i also want to use it to discover things nearby". No tab per category.
-  Search is where finding happens: with an empty field it is a browse grid of the eight
-  essentials and top-ups, each opening its ranked list; typing searches names across the
-  dataset, his saved pins and towns, offline.
-- **Search is detached from the other tabs** ("the search button should be disconnected
-  from the other tabs"): the iOS 26 tab bar with Search as its own separate button at the
-  trailing end, via `Tab(role: .search)`. Never a custom tab bar.
-- **Route recommendations are shelved** ("forget about route for now"). He raised the idea
-  and then parked it. Do not build a Route tab, a road graph or routing until he asks.
+- **No gradients.** He has rejected gradient designs as tacky on two earlier projects. Every
+  fill is flat: skies, land and panels are bands of flat ink, never a blend.
+- **Search is detached from the other tabs**: the system tab bar with Search as its own
+  separate button at the trailing end. Never a custom tab bar. No tab per category.
+- **Route recommendations are shelved** ("forget about route for now"). No Route tab, road
+  graph or routing. Roads on the map are drawing, not navigation.
 - Native app plus a CarPlay companion.
-- It must look impressive, "massive wow factor", with delightful motion.
-- **No gradients.** He has rejected gradient designs as tacky on two earlier projects.
 - Never use the em dash character in any copy, comment or commit. Use a plain hyphen.
 - No demo data or sample-data switches in the UI. Debug launch arguments are fine.
-- **Google Maps saved places come in by import** (asked for 2026-12-15): Malin exports his
-  lists with Google Takeout and Sally imports the files. This is the one import screen in
-  the app. See "Saved places" below.
+- **Google Maps saved places come in by import**: Malin exports his lists with Google Takeout
+  and Sally imports the files. See "Saved places" below.
 - **Sleep ranks free first.** Free sites outrank paid holiday parks unless they are much
-  further away; a setting switches to strictly nearest. This default was my call, offered
-  to Malin and not yet confirmed either way.
+  further away; a setting switches to strictly nearest. Confirmed 2026-12-15. The order is the
+  same on every screen and at every hour. A camp's posted hours are its office's: they never
+  mark it closed, only a closed season does.
 - **Maps hand-off goes straight to the routes** ("Skip the card", 2026-12-15). Selecting a
   place lands on Maps' route options with Go, never on a place card that needs another tap.
   Keep Sally's name on the destination where that is possible without the card.
 - Prefer quality, simplicity, robustness and long-term maintainability over build cost.
+
+## The shape of the app
+
+| Tab | What it is |
+|---|---|
+| **Today** | A pager of full-screen posters, one idea each: where to go, what to do there, where to sleep after. Late in the day the first poster is tonight's camp. Under the art, the four needs (shower, sleep, food, diesel) with their nearest distance, one tap from their list. |
+| **Map** | The 3D land. Pan, spin, tilt, pinch. A row of lenses (Sleep, See, Shower, Food, Diesel, Yours, then top-ups) decides what stands on it; cards along the bottom flick through them and the camera flies. After dark the land goes to night inks and camps glow like lamps. |
+| **Trip** | The wall: a poster for every stay, newest first, with the nights and the trail over the whole country. |
+| **Search** (detached) | Names, towns and his own places, offline. Empty, it browses the eight needs, his saved places and the import. |
+
+A place opens the same detail everywhere: its photo or its own poster at the top, then whether
+it is usable right now, then the facts, with one Directions button. Settings opens from Today.
 
 ## Stack (fixed)
 
@@ -57,11 +81,13 @@ One more job, asked for on 2026-12-15:
   are picked up by folder, so adding a file never needs a project edit. Run `xcodegen` after
   adding or removing files.
 - `Packages/SallyCore`: Foundation-only Swift package holding models, the place catalog,
-  opening-hours parsing, sun times and formatting. No UIKit, SwiftUI, MapKit or CoreLocation
-  in it. Tested with `swift test`.
-- SwiftData for what Malin creates (saved places, notes, diesel price logs, fill-ups).
-- CoreLocation for position. MapKit only for `MKDirections` ETAs and for opening Maps. No
-  `Map` views.
+  opening-hours parsing, sun and moon, day ideas, trip nights and formatting. No UIKit,
+  SwiftUI, MapKit or CoreLocation in it. Tested with `swift test`.
+- SwiftData for what Malin creates (saved places, notes, diesel price logs, fill-ups, the trip).
+- Metal for the land (`App/Land`): one fragment shader ray-marches the bundled height grid for
+  both the posters and the map. Draw on demand, never a free-running loop: battery matters.
+- CoreLocation for position, and visit monitoring for the trip log. MapKit only for
+  `MKDirections` ETAs, name lookups and opening Maps. No `Map` views.
 - Open-Meteo for tonight's weather (free, no key).
 - No third-party Swift dependencies. No backend. No analytics.
 - Bundle id `nz.malin.sally`, team `WDB2HN7DW7`.
@@ -69,8 +95,8 @@ One more job, asked for on 2026-12-15:
 ## Offline first
 
 Van life means no signal. The whole New Zealand dataset ships inside the app as
-`App/Resources/places.json` and `towns.json` and is held in memory. Everything on the
-dashboard must work in flight mode: distances, open-now status, sunset. Network is only an
+`App/Resources/places.json` and `towns.json` and is held in memory. Everything on
+screen must work in flight mode: posters, map, distances, open-now status, sunset. Network is only an
 enhancement (drive-time ETAs, weather) and every networked value has a quiet offline
 fallback, never a spinner that blocks or an error screen.
 
@@ -88,9 +114,12 @@ Built by `Tools/pipeline` (Python 3, stdlib plus `requests` if needed) into
 | Supermarkets, fuel, toilets, showers, dump stations, water | OpenStreetMap | |
 | Towns | OpenStreetMap `place=*` | for "Near Taupō" and planning ahead |
 | Sights (`discover.json`) | DOC tracks open data, OpenStreetMap | walks, viewpoints, waterfalls, hot pools, beaches, sights, with a notability score |
+| Land (`Land/`) | AWS Open Data Terrain Tiles for height; OpenStreetMap for coast, lakes, rivers, roads and peaks | one height grid for the country, a water mask and line work; see `Tools/pipeline/README.md` |
+| Photos (`photos.json`, `Photos/`) | Wikimedia Commons | CC0, public domain, CC BY and CC BY-SA only, each with author, licence and page |
 
 Attribution is owed and shown in Settings: OpenStreetMap contributors (ODbL), Department of
-Conservation (CC BY 4.0), councils (CC BY 4.0).
+Conservation (CC BY 4.0), councils (CC BY 4.0), the Terrain Tiles sources (Mapzen; LINZ, SRTM
+and others), and every photographer. A photo also shows its credit where it is shown.
 
 **Diesel prices.** There is no free, authorised, fresh per-station price feed in NZ. Gaspy
 has no public API and its private one needs a login and is off limits: do not call it.
@@ -105,8 +134,8 @@ camping is permitted; say what the data says and where it came from.
 
 ## Saved places
 
-Two things share one "Saved" collection, shown as a section on Now (nearest first, with
-distance and Go), as a full list screen, and in CarPlay:
+Two things share one "Saved" collection, shown as the Yours lens on the map, as a list in
+Search, as fuel for Today's ideas ("On your Want to go list"), and in CarPlay:
 
 1. Places from the bundled dataset that Malin saves from a detail screen.
 2. His own pins, which are not in the dataset: imported from Google Maps, or shared into
@@ -145,73 +174,64 @@ name plus proximity). The lists a pin came from are kept and shown. Parsing live
 SallyCore and is unit tested. His exports are personal data: never copy any of their
 values into the repo, fixtures or tests.
 
-## Design system: road signs
+## Design system: the poster
 
-Sally's interface is built from the vocabulary of New Zealand road signage, because the
-content is the same thing a distance sign carries: a place name and how far it is.
+Sally's world is the New Zealand travel poster: the flat-ink landscapes the Railways and the
+Tourist Department printed in the 1930s to get people out to see the country. Same job, same
+country. Except hers are drawn live, from the true shape of the land and the light right now.
 
-Spend the boldness in one place: **the sign board**. Everything around it is quiet.
+**The art is the boldness.** It fills the screen, edge to edge, under the status bar. Interface
+sits on it in solid ink panels and never fights it. No cards floating on grey, no dashboards.
 
-### Colour (sign sheeting, all flat, no gradients, no translucency on signs)
+### Ink (all flat; no gradients, no blur on content, no drop shadows on art)
 
-| Token | Hex | Meaning, as on the road |
+| Token | Hex | Job |
 |---|---|---|
-| `signGreen` | `#0A6A45` | direction and distance: where to go |
-| `signBlue` | `#0F5FA8` | motorist services: what is there |
-| `signBrown` | `#6F4A2A` | scenic and DOC |
-| `signYellow` | `#F7C600` | caution: closing soon, members only, self-contained only |
-| `signRed` | `#C8102E` | closed, not allowed |
-| `signWhite` | `#F6F7F4` | sign legend and keylines |
-| `signBlack` | `#14171A` | legend on yellow |
+| `keyInk` | `#143B4E` | the deep blue-green every poster is keyed to: titles on light art, panels on dark |
+| `paper` | `#FFF6E2` | unprinted stock: text on ink, panels on art, poster borders |
+| `flame` | `#C93D1B` | the one action colour: Directions, and the selected thing on the map |
+| `sunlight` | `#F7C873` | light: sunset, lamps, the current idea, highlights on ink |
+| `bush` | `#1E5A45` | open, free, good to go |
+| `clay` | `#A8371F` | closed, not allowed, and only ever with an icon and words |
 
-Surfaces, dark (default feel, night driving): `asphalt` `#1B1D1F` background, `asphaltRaised`
-`#25282B` cards, `roadEdge` `#3A3E42` hairlines, text `#F2F3F0`, secondary `#A6ABAF`.
-Surfaces, light: `concrete` `#E8E9E5` background, cards `#FFFFFF`, hairlines `#CFD2CD`, text
-`#14171A`, secondary `#596066`. Both modes are designed, following the system setting.
+Screens that are not art (lists, detail body, settings) use `ground`, `panel`, `rule`,
+`textPrimary` and `textSecondary`, which resolve per scheme: paper stock and ink by day, deep
+ink and paper by night. Scene inks (sky, land, water, snow) belong to `LandLight` and to nothing else.
 
-Colour carries meaning, so it is never decoration. Green is only ever "go here, this far".
-Blue is only ever a service pictogram tile. Yellow and red are only ever status. Category is
-told by pictogram, not by colour.
+A poster's light is real: sun height picks the ink set (dawn, day, golden, dusk, night) and sun
+bearing decides which faces are lit. Text on a poster takes its colour from the light too, as
+`LandLight.titleInk`, so a title always reads against its own sky.
 
 ### Type
 
-- **Overpass** (bundled, OFL, a Highway Gothic descendant, the family NZ signs use) for sign
-  legends: place names on sign boards, distances, screen titles. Weights 600 to 800.
-  Numerals are the hero: distances are set large and tabular.
+- **Gabarito** (bundled, OFL) at 800 and 900 for poster titles, screen titles, place names and
+  figures. Poster titles are huge: they fill the width, up to 2 lines, fitted to the name.
 - **SF Pro** (system) for everything else, with Dynamic Type.
-- Sentence case and mixed case throughout, as on real signs. No all-caps labels, no
-  letter-spaced eyebrows, no monospace data labels.
+- Sentence case throughout. No all-caps labels, no letter-spaced eyebrows, no small label above
+  a heading, no monospace data labels.
 
 ### Components (live in `App/DesignSystem`)
 
-- `SignBoard`: the green board. Flat green, a white keyline inset from the edge with its own
-  corner radius, white Overpass legend, rows of pictogram tile + destination + distance.
-- `ServiceTile`: blue square with white keyline and white SF Symbol pictogram, as on service
-  signs. Sizes sm/md/lg.
-- `DistanceLegend`: numeral plus small unit, tabular, with `.contentTransition(.numericText())`.
-- `StatusPlate`: open / closes soon / closed / members only. Always icon plus words, never
-  colour alone.
-- `PlaceRow`: the standard list row.
-- `GoButton`: opens directions. The only filled green control on a screen.
-- `RoadLine`: dashed centre-line motif used for dividers and the daylight bar.
-
-Cards are flat `asphaltRaised` with a hairline. No drop shadows on dark. No glass or blur on
-content; the system tab bar and sheets keep their native iOS 26 material.
+`LandPoster` (the art, from `App/Land`), `PosterTitle` (a name fitted to the width), `GoButton`
+(flame, the only one on a screen), `NeedsStrip`, `LensBar`, `Panel` and `RoundButton` (solid, on
+art), `.statusBarInk(on:)` (which way the clock reads over art), `SprinterMark` (the van),
+`PlaceTile` (photo or pictogram), `PlaceRow`, `StatusPlate` (icon plus words), `Card`, `SectionHeader`, `Chip`, `EmptyState`, `InkButton`. `PhotoImage` and
+`PhotoCredit` show the bundled photos. Build screens from these.
 
 ### Motion
 
-Motion answers an action or shows a change. One orchestrated moment only: when the dashboard
-first appears the sign board settles in (rows staggered 40 ms) and a single headlight sweep
-crosses the sign, like high beams catching it at night. Everything else is feedback: press
-scale 0.97 with a light haptic, numerals roll as distance changes, status plates crossfade,
-rows zoom into the detail screen. Springs for anything the finger starts, 150 to 300 ms,
-exits faster than entrances, everything interruptible. With Reduce Motion on: no sweep, no
-stagger, crossfades only.
+Posters are alive but calm. The signature: **the light comes up**. On first open the poster
+starts in its pre-dawn inks and the sun climbs to now, about 1.2 s, once a day. Swiping between
+ideas moves art and title at different rates. On the map the camera flies between places.
+Everything else is feedback: press scale 0.97 with a light haptic, numerals roll, springs for
+anything a finger starts, 150 to 300 ms, exits faster than entrances, everything interruptible.
+With Reduce Motion: no light-up, no parallax, no flying, crossfades only.
 
 ### Copy
 
 Plain, short, sentence case. Say what happens: "Directions", "Save", "Log price". Empty and
-offline states give direction, they do not apologise. Distances in km, 12-hour times,
+offline states give direction, they do not apologise. An idea may be warm ("A day on the mountain") but
+never invents a fact: every claim comes from the data. Distances in km, 12-hour times,
 NZ English.
 
 ## Layout of the repo
@@ -219,18 +239,22 @@ NZ English.
 ```
 project.yml
 App/
-  SallyApp.swift            app entry, scenes
+  SallyApp.swift            app entry, scenes, the tab bar
+  Land/                     the Metal renderer: height grid, light, poster composer, map view
   Model/                    AppModel, LocationProvider, UserStore (SwiftData), services
-  DesignSystem/             tokens, fonts, components, motion
+    Trip/                   visit monitoring, stays, the trail
+  DesignSystem/             tokens, type, components, motion
   Features/
-    Now/                    the dashboard tab
-    Discover/               the Discover tab: what is worth seeing nearby, best first
-    Saved/                  the Saved tab: saved places and his own pins, nearest first
-    Search/                 the Search tab: browse grid, name search, category lists
+    Today/                  the poster pager, the needs strip
+    Map/                    the 3D map tab: lenses, markers, cards
+    Trip/                   the wall of posters, the trail, a stay
+    Search/                 name search, browse, category lists, saved places
     PlaceDetail/            detail screen, shared by everything
-    Settings/               memberships, preferences, saved places, about and attribution
+    Diesel/                 price log and fill-ups
+    Import/                 Google Maps import
+    Settings/               memberships, preferences, trip log, about and attribution
   CarPlay/                  CarPlay scene delegate and templates
-  Resources/                places.json, towns.json, fonts, asset catalog
+  Resources/                places.json, towns.json, discover.json, Land/, Photos/, fonts, assets
 Packages/SallyCore/         models and engine, swift test
 Tools/pipeline/             builds the dataset
 ```
@@ -255,7 +279,7 @@ cd Packages/SallyCore && swift test
   Use `Tools/dev/sim.sh`, which gives each agent its own bundle id and DerivedData and takes
   a short lock while it has the screen:
   `Tools/dev/sim.sh build <name>` then
-  `Tools/dev/sim.sh shot <name> <out.png> -sallyLocation -38.6857,176.0702 -sallyTab search`.
+  `Tools/dev/sim.sh shot <name> <out.png> -sallyLocation -38.6857,176.0702 -sallyTab map`.
   For taps, `Tools/dev/sim.sh lock <name>`, drive the simulator, `unlock <name>`, and hold
   the lock for under two minutes. Prefer launch arguments to taps.
 - Several agents edit this checkout at once, each in its own folders. If a build fails in a
@@ -265,11 +289,16 @@ cd Packages/SallyCore && swift test
 - Screenshot with `xcrun simctl io <UDID> screenshot <file>.png` and look at it. Take two:
   the first can lag one frame behind.
 - Debug launch arguments (never surfaced in UI): `-sallyLocation <lat>,<lon>` pins the
-  origin, `-sallyTab <now|discover|saved|search>` opens a tab, `-sallyCategory
+  origin, `-sallyTab <today|map|trip|search>` opens a tab, `-sallyCategory
   <shower|sleep|food|diesel|toilet|showers|water|dump>` opens that category list,
   `-sallyQuery <text>` opens Search with a query, `-sallyPlace <place id>` opens that
   place's detail, `-sallyScreen <settings|towns>` opens that screen, `-sallyNow <ISO8601>`
-  pins the clock, `-sallyAppearance <light|dark>` forces a scheme.
+  pins the clock, `-sallyAppearance <light|dark>` forces a scheme. For the new screens:
+  `-sallyIdea <n>` and `-sallyLightUp` on Today, `-sallyLens <lens>`, `-sallySpan <km>`,
+  `-sallyPitch <deg>` and `-sallyMapSelect <n>` on the map, `-sallySeedTrip`, `-sallyStay <n>`
+  and `-sallyClearTrip` on Trip. `App/Model/LaunchOptions.swift` documents every one.
+- The status bar clock in a capture is only true from `simctl` or `sim.sh`; the simulator
+  panel's own screenshots can show it in the wrong colour.
 
 ## Quality bar
 
@@ -282,9 +311,9 @@ failing tests, no flaky tests. Every interactive element has an accessibility la
 
 ## CarPlay
 
-One CarPlay scene using the system templates (no map): a tab bar of lists that mirrors the
-phone. Now (the four answers and Tonight), Saved (nearest first, within 50 km), Find (the
-categories, each drilling into its ranked list), and Discover once it exists. No typing in
+One CarPlay scene using the system templates (no map): a tab bar of lists. Today (the four
+answers, then today's ideas and Tonight), Saved (nearest first, within 50 km) and Find (the
+categories, each drilling into its ranked list). No typing in
 the car. Selecting a place starts directions in Maps on the car screen
 (`CPTemplateApplicationScene.open`), with the place's details waiting behind Maps. The
 fueling category allows list, grid, tab bar, information, point of interest, alert and
@@ -313,14 +342,16 @@ Device Hub (Device > CarPlay Simulator, with the phone selected) and only works 
 real iPhone **on a USB cable** (Apple's CarPlay Developer Guide, 2026-10-13); over Wi-Fi
 the menu item is disabled, and the iOS simulator can no longer show a CarPlay screen. 
 
-Seen running on 2026-12-15 on Malin's iPhone: tab bar Now / Discover / Saved / Find, the
-four answers and Tonight, Saved with his imported pins, a pushed category list, and
-selecting a place opens Maps on the car screen straight on its route options, named with
-Sally's place name, with the details waiting behind. That hand-off is a named `MKMapItem`
+Seen running on 2026-12-16 on Malin's iPhone, after the redesign: Today (the four answers,
+the day's ideas, Tonight), Saved with his imported pins, Find down to things to see, a pushed
+Sleep list, light and dark, and selecting a place opens Maps on the car screen straight on its
+route options, named with Sally's place name, with the details waiting behind. A row's second
+line is cut at about 45 characters on the standard screen, so what matters most must fit: camps
+always keep "check the signs on site". Things to see in the car are only places a road goes to.
+That hand-off is a named `MKMapItem`
 opened in driving mode from the CarPlay scene (`Directions.open(_:from:)`), falling back
 to `maps://?daddr=`; a `maps.apple.com/place` link was tried and rejected because it shows
-a place card first. Screenshots are in the
-session scratchpad under `carplay-live/`.
+a place card first.
 
 Getting there: plug the phone in by USB, select it in Device Hub, open "View Screen" once
 (the CarPlay menu item stays disabled until then), choose Device > CarPlay Simulator, and

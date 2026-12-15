@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Motion tokens. Motion answers an action or shows a change; the only unprompted motion in
-/// the app is the sign board's first appearance (`SignBoard` with `introPlayed: false`).
+/// the app is the first poster of the day coming up with the light.
 ///
 /// - Springs for anything a finger starts, 150 to 300 ms, critically damped by default.
 /// - Exits are faster than entrances.
@@ -26,18 +26,17 @@ enum Motion {
     /// Scale applied while pressed.
     static let pressedScale: CGFloat = 0.97
 
-    // MARK: The one orchestrated moment
+    // MARK: Orchestrated moments
 
-    /// Board panel settling in.
-    static let boardSettle = Animation.spring(duration: 0.5, bounce: 0)
-    /// Each board row settles with this spring...
-    static let rowSettle = Animation.spring(duration: 0.42, bounce: 0)
-    /// ...staggered by this much, as specified in the brief.
-    static let rowStagger: Double = 0.04
-    /// Delay before the headlight sweep, so it crosses a settled sign.
-    static let sweepDelay: Double = 0.42
-    /// Time for the highlight to cross the board.
-    static let sweepDuration: Double = 1.05
+    /// The sun climbing from before dawn to now on the first poster of the day.
+    static let lightUp: TimeInterval = 1.2
+
+    /// The nearest place landing on Your places, once, straight after an import.
+    static let arriveLead = Animation.spring(duration: 0.5, bounce: 0)
+    /// Each row after it arrives with this spring...
+    static let arriveRow = Animation.spring(duration: 0.42, bounce: 0)
+    /// ...this much after the one before.
+    static let arriveStagger: Double = 0.04
 
     /// `animation`, or a crossfade when Reduce Motion is on.
     static func adaptive(_ animation: Animation, reduceMotion: Bool) -> Animation {

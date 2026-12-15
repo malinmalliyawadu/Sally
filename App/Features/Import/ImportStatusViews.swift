@@ -1,9 +1,10 @@
 import SallyCore
 import SwiftUI
 
-/// Reading or saving: what Sally is doing, in words, over a road line. Saving shows real
-/// progress (travelled dashes faint, the road ahead bright); reading has no honest
-/// percentage, so its centre line streams past instead.
+/// Reading or saving: what Sally is doing, in words, with Sally herself driving along the
+/// road. Saving shows real progress, so she stands where the work has got to; reading has no
+/// honest percentage, so she drives across and round again. Under Reduce Motion she waits
+/// parked in the middle.
 struct ImportWorkingView: View {
     let title: String
     let detail: String
@@ -13,36 +14,81 @@ struct ImportWorkingView: View {
     var body: some View {
         VStack(spacing: Space.md) {
             Spacer()
+            DrivingSally(fraction: fraction)
+                .frame(height: 76)
+                .padding(.bottom, Space.sm)
             Text(title)
-                .signFont(.heading)
-                .foregroundStyle(Color.ink)
+                .lettering(.heading)
+                .foregroundStyle(Color.textPrimary)
                 .multilineTextAlignment(.center)
-            Group {
-                switch progress {
-                case nil:
-                    DrivingRoad()
-                case .matching(let fraction):
-                    RoadLine(split: 0.1 + fraction * 0.75, thickness: 4, ahead: .ink, behind: .inkFaint)
-                        .animation(Motion.change, value: fraction)
-                case .saving:
-                    RoadLine(split: 0.9, thickness: 4, ahead: .ink, behind: .inkFaint)
-                }
-            }
-            .frame(maxWidth: 220)
-            .padding(.vertical, Space.xs)
             Text(detail)
                 .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
+                .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
                 .contentTransition(.opacity)
                 .animation(Motion.crossfade, value: detail)
+                .padding(.horizontal, Space.xl)
             Spacer()
             Spacer()
         }
-        .padding(.horizontal, Space.xl)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private var fraction: Double? {
+        switch progress {
+        case nil: nil
+        case .matching(let done): 0.08 + done * 0.72
+        case .saving: 0.86
+        }
+    }
+}
+
+/// Sally on a flat ink road across the width. With a `fraction` she stands that far along
+/// (the road behind her drawn in ink, ahead of her in rule); without one she drives across on
+/// a loop, with a little bounce from the road.
+private struct DrivingSally: View {
+    let fraction: Double?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let vanWidth: CGFloat = 116
+    /// Seconds to cross the screen once while reading.
+    private let crossing: Double = 3.4
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            ZStack(alignment: .bottomLeading) {
+                Rectangle()
+                    .fill(Color.ruleStrong)
+                    .frame(height: 4)
+                if let fraction {
+                    Rectangle()
+                        .fill(Color.textPrimary)
+                        .frame(width: width * fraction, height: 4)
+                    van(x: (width - vanWidth) * fraction, bounce: 0)
+                        .animation(Motion.change, value: fraction)
+                } else if reduceMotion {
+                    van(x: (width - vanWidth) / 2, bounce: 0)
+                } else {
+                    TimelineView(.animation) { context in
+                        let t = context.date.timeIntervalSinceReferenceDate
+                        let phase = t.truncatingRemainder(dividingBy: crossing) / crossing
+                        van(x: -vanWidth + (width + vanWidth) * phase, bounce: sin(t * 18) * 0.8)
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .clipped()
+        .accessibilityHidden(true)
+    }
+
+    private func van(x: CGFloat, bounce: CGFloat) -> some View {
+        SprinterMark(width: vanWidth)
+            .offset(x: x, y: -5 + bounce)
     }
 }
 
@@ -57,16 +103,16 @@ struct ImportProblemView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Space.md) {
-                CautionSign(symbol: "exclamationmark", side: 40)
-                    .padding(.bottom, Space.xxs)
+                SprinterMark(width: 140, facesLeft: true)
+                    .padding(.bottom, Space.xs)
                 Text(title)
-                    .signFont(.heading)
-                    .foregroundStyle(Color.ink)
+                    .lettering(.heading)
+                    .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(message)
                     .font(.body)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 SecondaryButton("Open Google Takeout", systemImage: "safari", trailingSymbol: "arrow.up.right", action: openTakeout)
@@ -87,7 +133,8 @@ struct ImportProblemView: View {
     }
 }
 
-/// The import landed: how many, where, and the nearest few, with the way into Saved.
+/// The import landed: Sally parked beside how many came in, where they are, and the nearest
+/// few, with the way into Your places.
 struct ImportDoneView: View {
     let outcome: ImportOutcome
     let importMore: () -> Void
@@ -99,26 +146,30 @@ struct ImportDoneView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.lg) {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Label("Imported", systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.inkSecondary)
-                    HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    HStack(alignment: .lastTextBaseline, spacing: Space.xs) {
                         Text(shown.formatted())
-                            .signFont(.display)
-                            .foregroundStyle(Color.ink)
+                            .lettering(.display)
                             .contentTransition(.numericText(value: Double(shown)))
-                        Text(outcome.total == 1 ? "place in Saved" : "places in Saved")
-                            .signFont(.heading)
-                            .foregroundStyle(Color.inkSecondary)
+                        Text(outcome.total == 1 ? "place is yours" : "places are yours")
+                            .lettering(.heading)
+                            .foregroundStyle(Color.paperDim)
+                        Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(outcome.total) places in Saved")
+                    .accessibilityLabel("\(outcome.total) \(outcome.total == 1 ? "place is" : "places are") yours")
                     Text(summary)
                         .font(.body)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.paperDim)
                         .fixedSize(horizontal: false, vertical: true)
+                    SprinterMark(width: 132)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, -Space.xs)
                 }
+                .foregroundStyle(Color.paper)
+                .padding(Space.md)
+                .padding(.top, Space.xs)
+                .background(Color.keyInk, in: .rect(cornerRadius: Radius.panel, style: .continuous))
 
                 if !outcome.nearest.isEmpty {
                     VStack(alignment: .leading, spacing: Space.xs) {
@@ -140,7 +191,7 @@ struct ImportDoneView: View {
                         Image(systemName: "scope")
                     }
                     .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                 }
             }
             .padding(.horizontal, Space.screen)
@@ -151,7 +202,7 @@ struct ImportDoneView: View {
         .scrollEdgeBacking()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             BottomBar {
-                InkButton("See them", systemImage: "bookmark.fill") { model.show(.saved) }
+                InkButton("See them", systemImage: "bookmark.fill") { model.show(.search, route: .saved) }
                 QuietTextButton("Import more", action: importMore)
             }
         }

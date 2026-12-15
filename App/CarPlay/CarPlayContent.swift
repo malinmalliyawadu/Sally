@@ -17,16 +17,18 @@ nonisolated enum CarPlayAction: Hashable, Sendable {
     case go(CarPlayDestination)
     /// Open a category's ranked list.
     case category(PlaceCategory)
+    /// Open the best things of one kind to see near here: walks, waterfalls.
+    case sights(PlaceKind)
 }
 
-/// The image at the leading edge of a row.
+/// The image at the leading edge of a row. All round and flat, like the phone's tiles.
 nonisolated enum CarPlayArtwork: Hashable, Sendable {
-    /// A blue motorist-services tile with a white keyline and pictogram, like `ServiceTile`.
-    case serviceTile(symbol: String)
-    /// A brown scenic tile, like `ScenicTile`, for things worth seeing.
-    case scenicTile(symbol: String)
-    /// A plain pictogram in the legend colour, for rows that are not a service (Tonight).
-    case glyph(symbol: String)
+    /// An ink spot with a paper pictogram, like `ServiceTile`.
+    case spot(symbol: String)
+    /// A sunlight spot with an ink pictogram, like `ServiceTile`'s lamp tone: tonight's camp.
+    case lamp(symbol: String)
+    /// The place's bundled photo, like `PlaceTile`; its spot stands in until it has decoded.
+    case photo(placeID: String, symbol: String)
 }
 
 nonisolated struct CarPlayItem: Hashable, Sendable {
@@ -112,7 +114,7 @@ nonisolated struct CarPlayInput: Sendable {
         case locationOff
     }
 
-    /// Where answers are measured from, for the Now header.
+    /// Where answers are measured from, for the Today header.
     enum Area: Hashable, Sendable {
         /// Following the van: "Near Taupō".
         case near(String)
@@ -131,6 +133,28 @@ nonisolated struct CarPlayInput: Sendable {
         var radius: Double = SavedScope.nearbyRadius
     }
 
+    /// Today's ideas, from the same `DayPlanner` as the phone's posters, with what the car
+    /// needs to send Malin to them.
+    struct Ideas: Sendable {
+        /// Best first, as the phone's pager shows them.
+        var ideas: [DayIdea] = []
+        /// Dataset places the ideas name (heroes and steps), by `Place.id`.
+        var places: [String: Place] = [:]
+        /// His saved things the ideas name, by `SavedItem.id`.
+        var saved: [String: SavedItem] = [:]
+        /// Drive times Maps has worked out, by `Place.id`. Everything else is an estimate.
+        var driveMinutes: [String: Int] = [:]
+    }
+
+    /// The best things of one kind to see near here, as the phone's Search browses them.
+    struct Sights: Sendable {
+        var kind: PlaceKind
+        /// How far it looked: within an hour, wider where nothing of the kind is that close.
+        var reach: DiscoverReach
+        /// Best first by `DiscoverRanking`.
+        var hits: [PlaceHit]
+    }
+
     var status: Status
     var now: Date
     var origin: Coordinate?
@@ -140,23 +164,23 @@ nonisolated struct CarPlayInput: Sendable {
     /// Nearest first per top-up.
     var topUps: [TopUp: [PlaceHit]] = [:]
     var saved = Saved()
-    /// Discover's picks, as the phone's Discover tab shows them. Nil until worked out.
-    var discover: Discover?
-
-    struct Discover: Sendable {
-        /// The board: the few things most worth pulling over for, here and now.
-        var board: [DiscoverPick] = []
-        /// More of each kind, headed "Walks", "Waterfalls".
-        var sections: [(header: String, picks: [DiscoverPick])] = []
-        /// "within 25 km", or wider when there was little close by.
-        var reachPhrase = DiscoverReach.around.phrase
-    }
+    var ideas = Ideas()
+    /// Kinds with something to see, in `DiscoverSnapshot.kindOrder`. Nil until worked out.
+    var sights: [Sights]?
+    /// Place ids with a bundled photo (`PhotoCatalog`).
+    var photoIDs: Set<String> = []
     var profile = TravelProfile()
     var sun: SunTimes?
 
     func hits(for category: PlaceCategory) -> [PlaceHit] {
         if let essential = category.essential { return answers[essential] ?? [] }
         return topUps[category.topUp!] ?? []
+    }
+
+    /// The town the phone is planning around, if it is.
+    var planningTown: String? {
+        if case .planning(let town) = area { return town }
+        return nil
     }
 }
 
@@ -165,17 +189,21 @@ nonisolated enum CarPlayContent {
     /// open 24 hours".
     static let separator = ", "
 
-    // MARK: Now
+    // MARK: Today
 
-    /// The four answers, then Tonight.
+    /// The four answers, then the day's ideas, then Tonight.
     ///
     /// Each answer row: the place name, then "Shower, 2.4 km, open 24 hours". With no
     /// answer anywhere the row reads "Shower" and "Nothing nearby" and cannot be chosen.
-    /// Tonight reads "Dark in 1 h 38 min" over "Sunset 8:47 pm" and opens Sleep.
-    static func now(_ input: CarPlayInput, limits: CarPlayLimits) -> CarPlayList {
+    /// Ideas read as the phone's posters do: "Huka Falls" over "Waterfall, about 15 min
+    /// away". Tonight is where to sleep, on a sunlight spot, then the light that is left
+    /// ("Dark in 1 h 38 min" over "Sunset 8:47 pm"), which opens Sleep.
+    ///
+    /// At most 4 + 5 + 2 rows, so a car that cuts lists to 12 while driving keeps them all.
+    static func today(_ input: CarPlayInput, limits: CarPlayLimits) -> CarPlayList {
         guard input.status == .ready else { return statusList(input.status) }
         let answers = Essential.allCases.map { essential -> CarPlayItem in
-            let artwork = CarPlayArtwork.serviceTile(symbol: essential.symbolName)
+            let artwork = CarPlayArtwork.spot(symbol: essential.symbolName)
             guard let hit = input.answers[essential]?.first else {
                 return CarPlayItem(text: essential.title, detail: Essential.nothingNearby, artwork: artwork)
             }
@@ -190,17 +218,34 @@ nonisolated enum CarPlayContent {
             )
         }
         var sections = [CarPlaySection(header: areaHeader(input.area), items: answers)]
-        if let sun = input.sun {
-            let tonight = TonightWords(sun, now: input.now)
-            sections.append(CarPlaySection(header: "Tonight", items: [
-                CarPlayItem(
-                    text: tonight.headline, detail: tonight.subline, artwork: .glyph(symbol: tonight.symbol),
-                    action: .category(.sleep), showsDisclosure: true
-                ),
-            ]))
+
+        let camp = tonightCamp(input.ideas.ideas)
+        var groups: [(occasion: DayIdea.Occasion, items: [CarPlayItem])] = []
+        for idea in input.ideas.ideas.prefix(maximumIdeas) where idea.id != camp?.ideaID {
+            let item = ideaItem(idea, input)
+            if groups.last?.occasion == idea.occasion {
+                groups[groups.count - 1].items.append(item)
+            } else {
+                groups.append((idea.occasion, [item]))
+            }
         }
+        sections += groups.map { CarPlaySection(header: ideasHeader($0.occasion), items: $0.items) }
+
+        var tonight: [CarPlayItem] = []
+        if let camp { tonight.append(campItem(camp, input)) }
+        if let sun = input.sun {
+            let words = TonightWords(sun, now: input.now)
+            tonight.append(CarPlayItem(
+                text: words.headline, detail: words.subline, artwork: .spot(symbol: words.symbol),
+                action: .category(.sleep), showsDisclosure: true
+            ))
+        }
+        if !tonight.isEmpty { sections.append(CarPlaySection(header: "Tonight", items: tonight)) }
         return CarPlayList(sections: sections).limited(to: limits)
     }
+
+    /// As many ideas as the phone's pager holds (`DayPlanner` asks for five).
+    static let maximumIdeas = 5
 
     /// "Near Taupō", or "Planning around Taupō" when the phone is planning ahead.
     static func areaHeader(_ area: CarPlayInput.Area?) -> String? {
@@ -212,31 +257,108 @@ nonisolated enum CarPlayContent {
         }
     }
 
-    // MARK: Saved
-
-    /// Discover, as on the phone: the board's picks under "Worth a stop", then more of each
-    /// kind. Rows: "Huka Falls" over "Waterfall, 4.2 km", then the list it is on.
-    static func discover(_ input: CarPlayInput, limits: CarPlayLimits) -> CarPlayList {
-        guard input.status == .ready else { return statusList(input.status) }
-        guard let discover = input.discover else { return statusList(.readingData) }
-        func item(_ pick: DiscoverPick) -> CarPlayItem {
-            CarPlayItem(
-                text: pick.place.name,
-                detail: joined([pick.place.discoveryLabel, Format.distance(pick.hit.distanceMeters), pick.listNote.map(lowercasedLead)]),
-                artwork: .tile(for: pick.place),
-                action: .go(.place(pick.place, distanceMeters: pick.hit.distanceMeters))
-            )
-        }
-        var sections: [CarPlaySection] = []
-        if !discover.board.isEmpty {
-            sections.append(CarPlaySection(header: "Worth a stop", items: discover.board.map(item)))
-        }
-        sections += discover.sections.map { CarPlaySection(header: $0.header, items: $0.picks.map(item)) }
-        guard !sections.isEmpty else {
-            return CarPlayList(emptyTitle: "Nothing to see \(discover.reachPhrase)")
-        }
-        return CarPlayList(sections: sections).limited(to: limits)
+    /// "What today could be", then "This evening", "Tomorrow" as the day turns.
+    static func ideasHeader(_ occasion: DayIdea.Occasion) -> String {
+        occasion == .today ? "What today could be" : occasion.title
     }
+
+    /// "Waterfall, about 15 min away, Want to go". A car row cuts a line at about 45
+    /// characters, so the list is its bare name, as in Saved, and a pin that is only a saved
+    /// place does not say so twice.
+    static func ideaDetail(_ idea: DayIdea, drive: String) -> String {
+        guard let list = idea.listName, !list.isEmpty else {
+            let isPin = idea.kindLabel == DayIdea.savedPlaceLabel
+            return joined([idea.kindLabel, drive, isPin ? nil : idea.listNote.map(lowercasedLead)])
+        }
+        return joined([idea.kindLabel == DayIdea.savedPlaceLabel ? nil : idea.kindLabel, drive, list])
+    }
+
+    /// One idea: its poster title over what it is and how far, "Short walk, about 40 min
+    /// away", then the list it is on.
+    static func ideaItem(_ idea: DayIdea, _ input: CarPlayInput) -> CarPlayItem {
+        let ideas = input.ideas
+        let place = idea.hero.placeID.flatMap { ideas.places[$0] }
+        let saved = idea.hero.savedID.flatMap { ideas.saved[$0] }
+        let destination = destination(place: place, saved: saved, origin: input.origin)
+        let meters = input.origin.map { Geo.distance($0, idea.hero.coordinate) } ?? idea.distanceMeters
+        let drive = driveWords(
+            meters: meters, isApproximate: idea.hero.isApproximate,
+            exactMinutes: idea.hero.placeID.flatMap { ideas.driveMinutes[$0] },
+            roadMinutes: input.origin.flatMap { Landmass.drivingMinutes(from: $0, to: idea.hero.coordinate) },
+            planningTown: input.planningTown
+        )
+        let artwork: CarPlayArtwork = place.map { tile(for: $0, photoIDs: input.photoIDs) }
+            ?? .spot(symbol: saved?.symbol ?? idea.hero.kind?.symbolName ?? "mappin")
+        return CarPlayItem(
+            text: idea.posterTitle,
+            detail: ideaDetail(idea, drive: drive),
+            artwork: artwork,
+            action: destination.map(CarPlayAction.go) ?? .none
+        )
+    }
+
+    /// Where to sleep tonight, from the ideas: the idea that is tonight's camp when it is
+    /// late enough for one, otherwise where the lead idea says to sleep after.
+    static func tonightCamp(_ ideas: [DayIdea]) -> (ideaID: String?, step: DayIdea.Step, isApproximate: Bool)? {
+        if let idea = ideas.prefix(maximumIdeas).first(where: { $0.occasion == .tonight }),
+           let main = idea.steps.first(where: { $0.role == .main }) {
+            return (idea.id, main, idea.hero.isApproximate)
+        }
+        guard let sleep = ideas.first?.sleepStep else { return nil }
+        return (nil, sleep, false)
+    }
+
+    /// Tonight's camp in the Sleep list's words, "4.2 km, free, check the signs on site":
+    /// short enough that the legal line is never the part a car row cuts off. The rest of its
+    /// rules are in its details.
+    private static func campItem(_ camp: (ideaID: String?, step: DayIdea.Step, isApproximate: Bool), _ input: CarPlayInput) -> CarPlayItem {
+        let step = camp.step
+        let place = step.placeID.flatMap { input.ideas.places[$0] }
+        let saved = step.savedID.flatMap { input.ideas.saved[$0] }
+        let meters = input.origin.map { Geo.distance($0, step.coordinate) }
+        return CarPlayItem(
+            text: step.name,
+            detail: joined([
+                meters.map { distance($0, approximate: camp.isApproximate) },
+                place.flatMap { qualifier(for: $0, now: input.now) }.map(lowercasedLead)
+                    ?? lowercasedLead(joined([step.detail, step.advisory.map(lowercasedLead)])),
+            ]),
+            artwork: .lamp(symbol: place?.symbolName ?? PlaceKind.camp.symbolName),
+            action: destination(place: place, saved: saved, origin: input.origin).map(CarPlayAction.go) ?? .none
+        )
+    }
+
+    /// The phone's words for how far an idea is (Today's poster line): "12 min drive" when
+    /// Maps has timed it, "about 40 min away" as an estimate, "right here", or "roughly 12
+    /// km away" for a pin whose position is approximate. "From Wānaka" when planning.
+    /// `roadMinutes` is the offline estimate by road, round the harbours and over the passes.
+    static func driveWords(
+        meters: Double, isApproximate: Bool, exactMinutes: Int?, roadMinutes: Int? = nil, planningTown: String?
+    ) -> String {
+        let away = planningTown.map { "from \($0)" } ?? "away"
+        if isApproximate { return "roughly \(Format.distance(meters)) \(away)" }
+        if meters < 400 { return planningTown.map { "in \($0)" } ?? "right here" }
+        if let exactMinutes { return "\(Format.duration(minutes: exactMinutes)) drive" }
+        let minutes = Format.roundedDriveMinutes(roadMinutes ?? Geo.roughDriveMinutes(distanceMeters: meters))
+        return "about \(Format.span(minutes: minutes)) \(away)"
+    }
+
+    /// "Te Aro" for "Drinking water, Te Aro"; a real name stays whole.
+    static func shortName(_ place: Place) -> String {
+        let kind = "\(place.kind.displayName), "
+        return place.name.hasPrefix(kind) ? String(place.name.dropFirst(kind.count)) : place.name
+    }
+
+    private static func destination(place: Place?, saved: SavedItem?, origin: Coordinate?) -> CarPlayDestination? {
+        if let place {
+            return .place(place, distanceMeters: origin.map { Geo.distance($0, place.coordinate) } ?? 0)
+        }
+        guard let saved, Directions.isAvailable(for: saved) else { return nil }
+        let meters = origin.flatMap { origin in saved.coordinate.map { Geo.distance(origin, $0) } }
+        return .saved(saved, distanceMeters: meters ?? 0)
+    }
+
+    // MARK: Saved
 
     /// Saved places and pins within 50 km, nearest first. A pin whose position is
     /// approximate reads "about 3 km".
@@ -246,7 +368,7 @@ nonisolated enum CarPlayContent {
             CarPlayItem(
                 text: hit.item.name,
                 detail: joined([distance(hit.distanceMeters, approximate: hit.item.isApproximate), hit.item.subtitle]),
-                artwork: hit.item.place.map(CarPlayArtwork.tile(for:)) ?? .serviceTile(symbol: hit.item.symbol),
+                artwork: hit.item.place.map { tile(for: $0, photoIDs: input.photoIDs) } ?? .spot(symbol: hit.item.symbol),
                 action: !Directions.isAvailable(for: hit.item) ? .none : .go(.saved(hit.item, distanceMeters: hit.distanceMeters))
             )
         }
@@ -266,26 +388,44 @@ nonisolated enum CarPlayContent {
 
     // MARK: Find
 
-    /// The eight categories: the four essentials, then the top-ups. Each shows its best
-    /// answer from here, "Snap Fitness Taupō, 2.4 km".
+    /// The eight categories, the four essentials then the top-ups, each with its best answer
+    /// from here ("Snap Fitness Taupō, 2.4 km"); then things to see by kind, each with the
+    /// best of its kind ("Huka Falls, 4.2 km"). Things to see come last: if a car cuts the
+    /// list to 12 while driving, it is the last kinds of sight that go, never a need.
+    ///
+    /// An unnamed top-up is called after its kind, which the row above already says, so only
+    /// where it is remains: "Te Aro, 150 m" under "Drinking water".
     static func find(_ input: CarPlayInput, limits: CarPlayLimits) -> CarPlayList {
+        let ready = input.status == .ready
         func item(_ category: PlaceCategory) -> CarPlayItem {
             var detail: String?
-            if input.status == .ready {
-                detail = input.hits(for: category).first.map { joined([$0.place.name, Format.distance($0.distanceMeters)]) }
+            if ready {
+                detail = input.hits(for: category).first.map { joined([shortName($0.place), Format.distance($0.distanceMeters)]) }
                     ?? Essential.nothingNearby
             }
             return CarPlayItem(
-                text: category.title, detail: detail, artwork: .serviceTile(symbol: category.pictogram),
+                text: category.title, detail: detail, artwork: .spot(symbol: category.pictogram),
                 action: .category(category), showsDisclosure: true
             )
         }
         let essentials = PlaceCategory.allCases.filter { $0.essential != nil }
         let topUps = PlaceCategory.allCases.filter { $0.topUp != nil }
-        return CarPlayList(sections: [
+        var sections = [
             CarPlaySection(items: essentials.map(item)),
             CarPlaySection(header: "Top-ups", items: topUps.map(item)),
-        ]).limited(to: limits)
+        ]
+        if ready, let sights = input.sights, !sights.isEmpty {
+            sections.append(CarPlaySection(header: "Things to see", items: sights.compactMap { kind in
+                guard let best = kind.hits.first else { return nil }
+                return CarPlayItem(
+                    text: kind.kind.pluralName,
+                    detail: joined([best.place.name, Format.distance(best.distanceMeters)]),
+                    artwork: .spot(symbol: kind.kind.symbolName),
+                    action: .sights(kind.kind), showsDisclosure: true
+                )
+            }))
+        }
+        return CarPlayList(sections: sections).limited(to: limits)
     }
 
     /// One category's ranked list, best first, under a header saying how it is ordered
@@ -296,7 +436,7 @@ nonisolated enum CarPlayContent {
             CarPlayItem(
                 text: hit.place.name,
                 detail: joined([Format.distance(hit.distanceMeters), qualifier(for: hit.place, now: input.now).map(lowercasedLead)]),
-                artwork: .tile(for: hit.place),
+                artwork: tile(for: hit.place, photoIDs: input.photoIDs),
                 action: .go(.place(hit.place, distanceMeters: hit.distanceMeters))
             )
         }
@@ -307,21 +447,55 @@ nonisolated enum CarPlayContent {
         return CarPlayList(sections: [CarPlaySection(header: header, items: items)]).limited(to: limits.capped())
     }
 
+    /// The best things of one kind near here, under "Best first, within about an hour's
+    /// drive". Rows: "Huka Falls" over "4.2 km, 11 m drop"; a walk or sight says what sort
+    /// it is first ("Short walk", "Museum").
+    static func sights(_ kind: PlaceKind, _ input: CarPlayInput, limits: CarPlayLimits) -> CarPlayList {
+        guard input.status == .ready else { return statusList(input.status) }
+        guard let sights = input.sights else { return statusList(.readingData) }
+        guard let found = sights.first(where: { $0.kind == kind }), !found.hits.isEmpty else {
+            return CarPlayList(emptyTitle: Essential.nothingNearby)
+        }
+        let items = found.hits.map { hit in
+            let label = hit.place.discoveryLabel
+            return CarPlayItem(
+                text: hit.place.name,
+                detail: joined([
+                    label == kind.displayName ? nil : label,
+                    Format.distance(hit.distanceMeters),
+                    hit.place.discoveryFact.map(lowercasedLead),
+                ]),
+                artwork: tile(for: hit.place, photoIDs: input.photoIDs),
+                action: .go(.place(hit.place, distanceMeters: hit.distanceMeters))
+            )
+        }
+        let header = "Best first, \(found.reach.phrase)"
+        return CarPlayList(sections: [CarPlaySection(header: header, items: items)]).limited(to: limits.capped())
+    }
+
     // MARK: Shared
 
-    /// The one most useful word after the distance, as on the phone's sign board:
-    /// - camps: cost and type, "Free", "DOC, $15", "Holiday park";
+    /// The one most useful word after the distance, as on the phone's rows:
+    /// - camps: cost and type, "Free", "DOC, $15", "Holiday park", and "check the signs on
+    ///   site" wherever the phone says it;
     /// - fuel: the brand tier, "Discount brand" (never anything that looks like a price), or
     ///   "Truck stop, check payment" where that applies, since it decides whether to go;
     /// - a sight reached through Saved: what it is, "Waterfall";
     /// - everything else: open status in SallyCore's words, "Open until 9 pm", or nothing
     ///   when the hours are unknown.
     static func qualifier(for place: Place, now: Date) -> String? {
-        if let camp = place.camp { return camp.shortCostAndType }
+        if let camp = place.camp { return joined([camp.shortCostAndType, place.campAdvisory.map(lowercasedLead)]) }
         if let fuel = place.fuel { return fuel.truckStop == true ? FuelInfo.truckStopCaveat : fuel.tier.displayName }
         if place.kind.isDiscovery { return place.kind.displayName }
         let status = place.usableStatus(at: now)
         return status.tone(at: now) == .unknown ? nil : Format.status(status, now: now)
+    }
+
+    /// A place's row image, as the phone's `PlaceTile` draws it: its photo when Sally has
+    /// one, otherwise its pictogram on an ink spot.
+    static func tile(for place: Place, photoIDs: Set<String>) -> CarPlayArtwork {
+        let symbol = place.kind.isDiscovery ? place.discoverySymbol : place.symbolName
+        return photoIDs.contains(place.id) ? .photo(placeID: place.id, symbol: symbol) : .spot(symbol: symbol)
     }
 
     /// A fragment that follows a comma, lower-cased where that reads naturally: "Open 24
@@ -340,7 +514,7 @@ nonisolated enum CarPlayContent {
         case .ready:
             CarPlayList()
         case .readingData:
-            CarPlayList(emptyTitle: "Reading the signs", showsSpinnerWhileEmpty: true)
+            CarPlayList(emptyTitle: "Working out what is near", showsSpinnerWhileEmpty: true)
         case .needsPermission:
             CarPlayList(emptyTitle: "Open Sally on your iPhone", emptySubtitle: "Allow location there, then Sally shows what is nearest.")
         case .findingLocation:
@@ -364,21 +538,5 @@ nonisolated extension CarPlayInput.Status {
         if isBlocked { return .locationOff }
         if awaitingPermission { return .needsPermission }
         return waitedLong ? .noFix : .findingLocation
-    }
-}
-
-nonisolated extension CarPlayArtwork {
-    /// The place's sign tile: brown with its scenic pictogram for things worth seeing, blue
-    /// for services, matching the phone's `PlaceTile`.
-    static func tile(for place: Place) -> CarPlayArtwork {
-        place.kind.isDiscovery ? .scenicTile(symbol: place.discoverySymbol) : .serviceTile(symbol: place.symbolName)
-    }
-}
-
-nonisolated extension CarPlayInput.Discover {
-    init(snapshot: DiscoverSnapshot) {
-        board = snapshot.board
-        sections = snapshot.sections.map { (header: $0.kind.pluralName, picks: $0.picks) }
-        reachPhrase = snapshot.reach.phrase
     }
 }

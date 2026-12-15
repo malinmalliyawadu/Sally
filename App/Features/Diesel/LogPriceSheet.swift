@@ -22,22 +22,21 @@ struct LogPriceSheet: View {
             VStack(spacing: 0) {
                 Spacer(minLength: Space.xs)
                 VStack(spacing: Space.xxs) {
-                    Text(place.name)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.inkSecondary)
-                        .lineLimit(1)
                     figure(hint: hint)
-                    Text("cents a litre, as on the board")
+                    Text("Cents a litre on the board at \(place.name)")
                         .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.horizontal, Space.screen)
 
                 if let last = store.latestDieselPrice(at: place.id) {
                     Label("Last time here: \(DieselFormat.logged(last.centsPerLitre, at: last.loggedAt, now: AppClock.now))", systemImage: "clock.arrow.circlepath")
                         .labelStyle(TightLabelStyle())
                         .font(.footnote)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.textSecondary)
                         .padding(.top, Space.sm)
                 }
 
@@ -56,9 +55,8 @@ struct LogPriceSheet: View {
                 .padding(.bottom, Space.xs)
                 .accessibilityHint("Saves the price with the time now")
             }
-            .background(Color.surface)
-            .navigationTitle("Log price")
-            .navigationBarTitleDisplayMode(.inline)
+            .background(Color.ground)
+            .barTitle("Log price")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -73,19 +71,19 @@ struct LogPriceSheet: View {
         }
         .interactiveDismissDisabled(!entry.isEmpty)
         .presentationDetents([.large])
-        .presentationBackground(Color.surface)
+        .presentationBackground(Color.ground)
     }
 
     private func figure(hint: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
             Text(entry.isEmpty ? (hint ?? "0.0") : entry)
-                .signFont(.display)
-                .foregroundStyle(entry.isEmpty ? Color.inkFaint : Color.ink)
+                .lettering(.display)
+                .foregroundStyle(entry.isEmpty ? Color.ruleStrong : Color.textPrimary)
                 .contentTransition(.numericText())
                 .animation(Motion.numeral, value: entry)
             Text("c")
-                .signFont(.heading)
-                .foregroundStyle(Color.inkSecondary)
+                .lettering(.heading)
+                .foregroundStyle(Color.textSecondary)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
@@ -107,7 +105,7 @@ struct LogPriceSheet: View {
     private func note(_ text: String, symbol: String) -> some View {
         Label(text, systemImage: symbol)
             .font(.footnote.weight(.medium))
-            .foregroundStyle(Color.inkSecondary)
+            .foregroundStyle(Color.textSecondary)
             .multilineTextAlignment(.center)
             .transition(.opacity)
     }

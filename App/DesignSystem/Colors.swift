@@ -1,56 +1,62 @@
 import SwiftUI
 import UIKit
 
-/// Sally's colour tokens: road sign sheeting plus the surfaces it sits on.
+/// Sally's inks. Every poster is keyed to one deep ink and printed on one paper; everything
+/// the app draws on top of the art uses the same few, flat and opaque. No gradients, no
+/// translucency.
 ///
-/// Every colour is flat and opaque. Colour always carries meaning:
-/// - `signGreen` is only ever "go here, this far" (the sign board and the Go control).
-/// - `signBlue` is only ever a service pictogram tile.
-/// - `signYellow` and `signRed` are only ever status.
+/// - `flame` is only ever the action: Directions, and the selected thing on the map.
+/// - `clay` is only ever closed or not allowed, and always beside an icon and words.
+/// - `bush` is only ever good news: open, free.
+/// - Scene inks (sky, land, water, snow) belong to `LandLight`, not here.
 ///
 /// Surface tokens resolve per colour scheme, so views never branch on `colorScheme`.
 extension Color {
-    // MARK: Sign sheeting (same in both schemes, like a real sign)
+    // MARK: Ink and paper (the same in both schemes, like a print)
 
-    /// Direction and distance. The sign board and the Go control, nothing else.
-    static let signGreen = Color(hex: 0x0A6A45)
-    /// Motorist services. Pictogram tiles only.
-    static let signBlue = Color(hex: 0x0F5FA8)
-    /// Scenic and DOC.
-    static let signBrown = Color(hex: 0x6F4A2A)
-    /// Caution: closing soon, members only, self-contained only.
-    static let signYellow = Color(hex: 0xF7C600)
+    /// The deep blue-green every poster is keyed to.
+    static let keyInk = Color(hex: 0x143B4E)
+    /// Pressed and raised areas on `keyInk`.
+    static let keyInkRaised = Color(hex: 0x1F4D62)
+    /// Rules on `keyInk`.
+    static let keyInkRule = Color(hex: 0x33606F)
+    /// Unprinted stock: text on ink, panels on art, poster borders.
+    static let paper = Color(hex: 0xFFF6E2)
+    /// Secondary text on `keyInk`, 7:1.
+    static let paperDim = Color(hex: 0xB9CDD0)
+    /// Secondary text on `paper`, 5:1.
+    static let inkDim = Color(hex: 0x4E6A75)
+    /// Rules on `paper`.
+    static let paperRule = Color(hex: 0xE4D8BC)
+    /// The one action colour. `paper` on it is 4.7:1.
+    static let flame = Color(hex: 0xC93D1B)
+    /// Light: sunset, lamps, the current thing, cautions on ink.
+    static let sunlight = Color(hex: 0xF7C873)
+    /// Open, free, good to go.
+    static let bush = Color(hex: 0x1E5A45)
+    /// `bush` as text or a glyph on `keyInk`.
+    static let bushOnInk = Color(hex: 0x8FD3A6)
     /// Closed, not allowed.
-    static let signRed = Color(hex: 0xC8102E)
-    /// Sign legend and keylines.
-    static let signWhite = Color(hex: 0xF6F7F4)
-    /// Legend on yellow.
-    static let signBlack = Color(hex: 0x14171A)
+    static let clay = Color(hex: 0xA8371F)
 
-    /// Secondary legend on the green board. A solid tint, not white at reduced opacity,
-    /// so the sign stays flat sheeting.
-    static let signGreenLegendSecondary = Color(hex: 0xB4D3C4)
-    /// Secondary legend on a blue service sign, solid for the same reason.
-    static let signBlueLegendSecondary = Color(hex: 0xC8D9E5)
-    /// Divider rule between destinations on the green board.
-    static let signGreenRule = Color(hex: 0x3D8866)
+    // MARK: Screens that are not art (resolve per scheme)
 
-    // MARK: Surfaces (resolve per scheme)
-
-    /// Screen background. Asphalt at night, concrete by day.
-    static let surface = Color(light: 0xE8E9E5, dark: 0x1B1D1F)
-    /// Cards and grouped content.
-    static let surfaceRaised = Color(light: 0xFFFFFF, dark: 0x25282B)
-    /// Pressed state for rows on raised surfaces.
-    static let surfacePressed = Color(light: 0xF0F1EE, dark: 0x2E3134)
-    /// Hairlines and card borders. The road edge.
-    static let hairline = Color(light: 0xCFD2CD, dark: 0x3A3E42)
-    /// Primary text.
-    static let ink = Color(light: 0x14171A, dark: 0xF2F3F0)
-    /// Secondary text.
-    static let inkSecondary = Color(light: 0x596066, dark: 0xA6ABAF)
-    /// Tertiary marks: elapsed daylight, inactive dashes. Decorative only, never text.
-    static let inkFaint = Color(light: 0xB9BDB8, dark: 0x4A4F54)
+    /// Screen background: paper stock by day, deep ink by night.
+    static let ground = Color(light: 0xF6EAD0, dark: 0x0C2634)
+    /// Grouped content on `ground`.
+    static let panel = Color(light: 0xFFF9EB, dark: 0x143B4E)
+    /// A pressed row on `panel`.
+    static let panelPressed = Color(light: 0xF3E6C8, dark: 0x1F4D62)
+    /// Rules and panel edges.
+    static let rule = Color(light: 0xE1D3B3, dark: 0x2A5263)
+    /// Marks that need to show but are not text.
+    static let ruleStrong = Color(light: 0xB9AB8A, dark: 0x4A7080)
+    static let textPrimary = Color(light: 0x143B4E, dark: 0xFFF6E2)
+    static let textSecondary = Color(light: 0x4A6470, dark: 0xB9CDD0)
+    /// Good news as text or a glyph on `ground` and `panel`.
+    static let textGood = Color(light: 0x1E5A45, dark: 0x8FD3A6)
+    /// Closed or not allowed as text or a glyph on `ground` and `panel`.
+    static let textBad = Color(light: 0xA8371F, dark: 0xFF9C7D)
 }
 
 extension Color {
@@ -66,15 +72,18 @@ extension Color {
     }
 
     /// A colour that resolves to `light` or `dark` with the trait environment.
-    init(light: UInt32, dark: UInt32) {
-        self.init(uiColor: UIColor { traits in
+    ///
+    /// Nonisolated: SwiftUI resolves colours on its render thread during asynchronous
+    /// updates (scrolling, animations), so the provider must not assert the main actor.
+    nonisolated init(light: UInt32, dark: UInt32) {
+        self.init(uiColor: UIColor { @Sendable traits in
             UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
         })
     }
 }
 
 extension UIColor {
-    convenience init(hex: UInt32) {
+    nonisolated convenience init(hex: UInt32) {
         self.init(
             red: CGFloat((hex >> 16) & 0xFF) / 255,
             green: CGFloat((hex >> 8) & 0xFF) / 255,

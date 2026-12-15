@@ -1,0 +1,251 @@
+import SallyCore
+import SwiftUI
+
+/// A solid panel laid on art: one ink, no blur, no shadow. `keyInk` by default, `paper` where
+/// the art behind is dark.
+///
+/// ```swift
+/// Panel { NeedsStrip(...) }
+/// Panel(.paper, padding: Space.md) { ... }
+/// ```
+struct Panel<Content: View>: View {
+    enum Stock {
+        case ink
+        case paper
+
+        var fill: Color {
+            switch self {
+            case .ink: .keyInk
+            case .paper: .paper
+            }
+        }
+
+        var text: Color {
+            switch self {
+            case .ink: .paper
+            case .paper: .keyInk
+            }
+        }
+
+        var secondaryText: Color {
+            switch self {
+            case .ink: .paperDim
+            case .paper: .inkDim
+            }
+        }
+    }
+
+    var stock: Stock
+    var padding: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    init(_ stock: Stock = .ink, padding: CGFloat = Space.md, @ViewBuilder content: @escaping () -> Content) {
+        self.stock = stock
+        self.padding = padding
+        self.content = content
+    }
+
+    var body: some View {
+        content()
+            .padding(padding)
+            .foregroundStyle(stock.text)
+            .background(stock.fill, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+    }
+}
+
+/// A round control that floats on art: settings on a poster, the compass and locate buttons
+/// on the map. Solid ink with a paper glyph, or the reverse; 46 pt.
+///
+/// ```swift
+/// RoundButton("Settings", systemImage: "gearshape.fill") { ... }
+/// ```
+struct RoundButton: View {
+    let title: String
+    let systemImage: String
+    var stock: Panel<EmptyView>.Stock = .ink
+    var isOn = false
+    /// Degrees to turn the glyph, for a compass.
+    var rotation: Double = 0
+    let action: () -> Void
+
+    init(
+        _ title: String, systemImage: String, stock: Panel<EmptyView>.Stock = .ink, isOn: Bool = false,
+        rotation: Double = 0, action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.systemImage = systemImage
+        self.stock = stock
+        self.isOn = isOn
+        self.rotation = rotation
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 18, weight: .bold))
+                .rotationEffect(.degrees(rotation))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isOn ? Color.keyInk : stock.text)
+                .frame(width: 46, height: 46)
+                .background(isOn ? Color.sunlight : stock.fill, in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// The four needs and how far each one is, under the art on Today. One tap to each list.
+///
+/// ```swift
+/// NeedsStrip(stock: .ink, meters: { model.best(for: $0)?.distanceMeters }) { open($0) }
+/// ```
+struct NeedsStrip: View {
+    var stock: Panel<EmptyView>.Stock = .ink
+    let meters: (Essential) -> Double?
+    let action: (Essential) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Essential.allCases, id: \.self) { need in
+                Button { action(need) } label: { item(need) }
+                    .buttonStyle(.pressable)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(label(need))
+                    .accessibilityHint("Shows the list")
+                    .accessibilityAddTraits(.isButton)
+            }
+        }
+        .padding(.horizontal, Space.xxs)
+        .background(stock.fill, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+        .artTypeLimit()
+    }
+
+    private func item(_ need: Essential) -> some View {
+        VStack(spacing: 5) {
+            Image(systemName: need.symbolName)
+                .font(.system(size: 21, weight: .bold))
+                .foregroundStyle(stock == .ink ? Color.sunlight : Color.keyInk)
+                .frame(height: 26)
+            Group {
+                if let parts = meters(need).map(Format.distanceParts) {
+                    Text("\(parts.value) \(parts.unit)")
+                        .contentTransition(.numericText())
+                } else {
+                    Text(need.title)
+                }
+            }
+            .lettering(.label)
+            .foregroundStyle(stock.text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, minHeight: 74)
+        .contentShape(.rect)
+    }
+
+    private func label(_ need: Essential) -> String {
+        guard let meters = meters(need) else { return need.title }
+        return "\(need.title), nearest \(DistanceLegend.spoken(meters))"
+    }
+}
+
+/// One thing to look at on the map, as a chip in the `LensBar`.
+struct LensItem: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let symbol: String
+}
+
+/// The row of lenses over the map: each decides what stands on the land. The chosen one is
+/// sunlight and keeps itself in view; the rest are ink.
+///
+/// ```swift
+/// LensBar(items: lenses, selection: $lens)
+/// ```
+struct LensBar: View {
+    let items: [LensItem]
+    @Binding var selection: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollViewReader { scroller in
+            ScrollView(.horizontal) {
+                HStack(spacing: Space.xs) {
+                    ForEach(items) { item in
+                        chip(item).id(item.id)
+                    }
+                }
+                .padding(.horizontal, Space.screen)
+            }
+            .scrollIndicators(.hidden)
+            .onChange(of: selection, initial: true) { _, chosen in
+                withAnimation(Motion.adaptive(Motion.change, reduceMotion: reduceMotion)) {
+                    scroller.scrollTo(chosen, anchor: .center)
+                }
+            }
+        }
+        .artTypeLimit()
+    }
+
+    private func chip(_ item: LensItem) -> some View {
+        let isSelected = item.id == selection
+        return Button {
+            guard !isSelected else { return }
+            Haptics.select()
+            selection = item.id
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: item.symbol).font(.system(size: 15, weight: .bold))
+                Text(item.title).lettering(.label)
+            }
+            .foregroundStyle(isSelected ? Color.keyInk : Color.paper)
+            .padding(.horizontal, 15)
+            .frame(minHeight: HitTarget.minimum)
+            .background(isSelected ? Color.sunlight : Color.keyInk, in: .capsule)
+            .contentShape(.capsule)
+            .animation(Motion.change, value: isSelected)
+        }
+        .buttonStyle(PressableStyle(haptic: false))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Sally: a white Mercedes Sprinter, long wheelbase, facing right. Drawn flat, so she sits on
+/// any ink. Set the width; the height follows.
+struct SprinterMark: View {
+    var width: CGFloat = 90
+    /// Turns her round to face left.
+    var facesLeft = false
+
+    var body: some View {
+        Image(.sprinter)
+            .resizable()
+            .scaledToFit()
+            .frame(width: width)
+            .scaleEffect(x: facesLeft ? -1 : 1)
+            .accessibilityHidden(true)
+    }
+}
+
+#Preview("On art") {
+    @Previewable @State var lens = "sleep"
+    VStack(spacing: 20) {
+        LensBar(
+            items: PlaceCategory.allCases.map { LensItem(id: $0.rawValue, title: $0.title, symbol: $0.pictogram) },
+            selection: $lens
+        )
+        HStack {
+            RoundButton("Settings", systemImage: "gearshape.fill") {}
+            RoundButton("Locate", systemImage: "location.fill", stock: .paper) {}
+            RoundButton("Land", systemImage: "mountain.2.fill", isOn: true) {}
+        }
+        NeedsStrip(meters: { _ in 2_400 }) { _ in }.padding(.horizontal)
+        Panel { Text("Tonight").lettering(.legend) }
+        SprinterMark(width: 160)
+    }
+    .frame(maxHeight: .infinity)
+    .background(Color(hex: 0x7FA98B))
+}

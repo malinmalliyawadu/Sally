@@ -1,9 +1,10 @@
 import SallyCore
 import SwiftUI
 
-/// A thing worth seeing on a quiet surface: brown scenic tile, the name, what it is and its
-/// one fact ("Short walk, 45 min return, easy"), his list when it is on one, and the distance
-/// in Overpass. Same anatomy as `PlaceRow`, so lists across the app read alike.
+/// A thing worth seeing on a quiet surface: its photo when Sally has one (else its
+/// pictogram), the name, what it is and its one fact ("Short walk, 45 min return, easy"),
+/// his list when it is on one, and the distance. Same anatomy as `PlaceRow`, so lists across
+/// the app read alike.
 struct DiscoverRow: View {
     let hit: PlaceHit
     var listNote: String?
@@ -14,21 +15,21 @@ struct DiscoverRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: Space.sm) {
-                ScenicTile(symbol: hit.place.discoverySymbol, size: .sm)
+                PlaceTile(place: hit.place)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(hit.place.name)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.ink)
+                        .foregroundStyle(Color.textPrimary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(secondLine)
+                    Text(hit.place.discoveryLine(aside: aside))
                         .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                        .foregroundStyle(Color.textSecondary)
                         .lineLimit(2)
                     if let listNote {
                         Label(listNote, systemImage: "flag.fill")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.ink)
+                            .foregroundStyle(Color.textPrimary)
                             .labelStyle(TightIconLabelStyle())
                             .padding(.top, 1)
                     }
@@ -45,12 +46,77 @@ struct DiscoverRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Shows details")
     }
+}
 
-    private var secondLine: String {
-        let place = hit.place
-        var parts = [place.discoveryLabel]
-        if let fact = place.discoveryFact { parts.append(Phrase.lowercasedLead(fact)) }
-        if place.discoveryFact == nil, let locality = place.locality, !place.name.contains(locality) {
+/// The best thing of a kind near here, big: its photo across the width when Sally has one,
+/// the name in poster lettering, what it is and how far, and Directions.
+struct DiscoverLead: View {
+    let hit: PlaceHit
+    let open: () -> Void
+
+    var body: some View {
+        let photo = PhotoCatalog.shared.photo(for: hit.place.id)
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: open) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let photo {
+                        PhotoImage(photo: photo, maxPixels: 960)
+                            .frame(height: 220)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        Color.keyInkRaised
+                            .frame(height: 120)
+                            .overlay {
+                                Image(systemName: hit.place.discoverySymbol)
+                                    .font(.system(size: 48, weight: .bold))
+                                    .foregroundStyle(Color.sunlight)
+                            }
+                    }
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(hit.place.name)
+                            .lettering(.title)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                            DistanceLegend(meters: hit.distanceMeters)
+                            Text(hit.place.discoveryLine(aside: nil))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.paperDim)
+                                .lineLimit(2)
+                        }
+                    }
+                    .padding([.horizontal, .top], Space.md)
+                    .padding(.bottom, Space.sm)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Shows details")
+
+            GoButton(placeName: hit.place.name) { Directions.open(hit.place) }
+                .padding(.horizontal, Space.md)
+                .padding(.top, Space.xxs)
+                .padding(.bottom, photo == nil ? Space.md : Space.xxs)
+            if let photo {
+                PhotoCredit(photo: photo, color: .paperDim)
+                    .padding(.horizontal, Space.md)
+                    .padding(.bottom, Space.xxs)
+            }
+        }
+        .foregroundStyle(Color.paper)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.keyInk)
+        .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
+    }
+}
+
+private extension Place {
+    /// What it is and its one fact, or where it is: "Short walk, 45 min return, easy".
+    func discoveryLine(aside: String?) -> String {
+        var parts = [discoveryLabel]
+        if let fact = discoveryFact { parts.append(Phrase.lowercasedLead(fact)) }
+        if discoveryFact == nil, let locality, !name.contains(locality) {
             parts.append(locality)
         }
         if let aside { parts.append(aside) }
@@ -65,79 +131,6 @@ struct TightIconLabelStyle: LabelStyle {
             configuration.icon.imageScale(.small)
             configuration.title
         }
-    }
-}
-
-/// "On your lists nearby": his own Google Maps pins and the things worth seeing he saved, in
-/// reach, nearest first, as a sideways strip of small cards. Pins keep their blue service
-/// tiles (they are mostly places to eat and drink: motorist services, on a road sign).
-struct DiscoverListsStrip: View {
-    let hits: [SavedItemHit]
-    let open: (SavedItem) -> Void
-
-    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 176
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: Space.xs) {
-                ForEach(hits) { hit in
-                    Button { open(hit.item) } label: { card(hit) }
-                        .buttonStyle(.pressable)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityHint("Shows details")
-                }
-            }
-            .scrollTargetLayout()
-            .padding(.horizontal, Space.screen)
-        }
-        .scrollIndicators(.hidden)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollClipDisabled()
-    }
-
-    private func card(_ hit: SavedItemHit) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        let layout = dynamicTypeSize >= .accessibility1
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: Space.xs))
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            layout {
-                if hit.item.place?.kind.isDiscovery == true, let place = hit.item.place {
-                    ScenicTile(symbol: place.discoverySymbol, size: .sm)
-                } else {
-                    PlaceTile(item: hit.item)
-                }
-                if dynamicTypeSize < .accessibility1 { Spacer(minLength: 0) }
-                HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                    if hit.item.isApproximate {
-                        Text("about")
-                            .font(.caption)
-                            .foregroundStyle(Color.inkSecondary)
-                    }
-                    DistanceLegend(meters: hit.distanceMeters, style: .row)
-                }
-            }
-            Text(hit.item.name)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Color.ink)
-                .multilineTextAlignment(.leading)
-                .lineLimit(2, reservesSpace: true)
-            Text(caption(hit.item))
-                .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
-                .lineLimit(1)
-        }
-        .padding(Space.sm)
-        .frame(width: cardWidth, alignment: .leading)
-        .background(Color.surfaceRaised, in: shape)
-        .overlay(shape.strokeBorder(Color.hairline, lineWidth: 1))
-        .contentShape(shape)
-    }
-
-    private func caption(_ item: SavedItem) -> String {
-        if let place = item.place { return "Saved, \(place.discoveryLabel.lowercased())" }
-        return item.listNames.first ?? "Your pin"
     }
 }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The primary action on a quiet screen that is not "go here": an ink capsule with a
-/// surface-coloured legend ("Choose files", "Import 1,160 places", "See them"). Green stays
+/// surface-coloured legend ("Choose files", "Import 1,160 places", "See them"). Flame stays
 /// reserved for `GoButton`.
 ///
 /// ```swift
@@ -37,11 +37,11 @@ struct InkButton: View {
                     .multilineTextAlignment(.center)
             }
             .font(.body.weight(.semibold))
-            .foregroundStyle(Color.surface)
+            .foregroundStyle(Color.ground)
             .padding(.horizontal, Space.lg)
             .padding(.vertical, Space.sm)
             .frame(maxWidth: isWide ? .infinity : nil, minHeight: 52)
-            .background(isEnabled ? Color.ink : Color.inkFaint, in: .capsule)
+            .background(isEnabled ? Color.textPrimary : Color.ruleStrong, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.pressable)
@@ -67,7 +67,7 @@ struct QuietTextButton: View {
         Button(role: role, action: action) {
             Text(title)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(Color.ink)
+                .foregroundStyle(Color.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: HitTarget.minimum)
                 .contentShape(.rect)
         }
@@ -82,5 +82,5 @@ struct QuietTextButton: View {
         QuietTextButton("Done") {}
     }
     .padding()
-    .background(Color.surface)
+    .background(Color.ground)
 }

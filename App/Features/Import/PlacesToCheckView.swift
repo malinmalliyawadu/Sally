@@ -1,7 +1,7 @@
 import SallyCore
 import SwiftUI
 
-/// Pins Sally searched Apple Maps for and found nothing it was sure of. Each stays in Saved
+/// Pins Sally searched Apple Maps for and found nothing it was sure of. Each stays in Your places
 /// as it is (approximate, or not placed); here Malin can open it in Google Maps, search
 /// again with other words, or leave it be.
 struct PlacesToCheckView: View {
@@ -15,9 +15,9 @@ struct PlacesToCheckView: View {
         let items = refiner.pinsToCheck()
         ScrollView {
             VStack(alignment: .leading, spacing: Space.lg) {
-                Text("Sally searched Apple Maps for these and found nothing it was sure was the same place. They stay in Saved; an approximate one keeps its rough distance, and Go opens it in Google Maps.")
+                Text("Sally searched Apple Maps for these and found nothing it was sure was the same place. They stay in Your places; an approximate one keeps its rough distance, and Go opens it in Google Maps.")
                     .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if items.isEmpty {
                     Card {
@@ -40,9 +40,8 @@ struct PlacesToCheckView: View {
         }
         .scrollIndicators(.hidden)
         .scrollEdgeBacking()
-        .background(Color.surface)
-        .navigationTitle("Places to check")
-        .navigationBarTitleDisplayMode(.inline)
+        .background(Color.ground)
+        .barTitle("Places to check")
         .toolbar {
             if !items.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
@@ -66,11 +65,11 @@ struct PlacesToCheckView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(item.coordinate == nil ? "Not placed" : "Approximate position, from the Google link")
                     .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -86,7 +85,7 @@ struct PlacesToCheckView: View {
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .font(.title3)
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
                     .frame(width: HitTarget.minimum, height: HitTarget.minimum)
                     .contentShape(.rect)
             }
@@ -98,7 +97,7 @@ struct PlacesToCheckView: View {
     }
 }
 
-/// Settings > Saved places: the import, what came in, and the background pinpointing.
+/// Settings > Your places: the import, what came in, and the background pinpointing.
 struct SavedPlacesSettingsSection: View {
     @Environment(UserStore.self) private var store
     private var refiner: PinRefiner { .shared }
@@ -108,7 +107,7 @@ struct SavedPlacesSettingsSection: View {
         Section {
             NavigationLink(value: SettingsRoute.importGoogleMaps) {
                 Label("Import from Google Maps", systemImage: "square.and.arrow.down")
-                    .foregroundStyle(Color.ink)
+                    .foregroundStyle(Color.textPrimary)
             }
             if imported > 0 {
                 NavigationLink {
@@ -118,7 +117,7 @@ struct SavedPlacesSettingsSection: View {
                         Text(imported.formatted())
                     } label: {
                         Label("Imported places", systemImage: "bookmark")
-                            .foregroundStyle(Color.ink)
+                            .foregroundStyle(Color.textPrimary)
                     }
                 }
             }
@@ -130,12 +129,12 @@ struct SavedPlacesSettingsSection: View {
                         Text(refiner.status.unmatched.formatted())
                     } label: {
                         Label("Places to check", systemImage: "scope")
-                            .foregroundStyle(Color.ink)
+                            .foregroundStyle(Color.textPrimary)
                     }
                 }
             }
         } header: {
-            Text("Saved places")
+            Text("Your places")
         } footer: {
             if imported > 0 {
                 RefinerStatusLine()
@@ -143,6 +142,6 @@ struct SavedPlacesSettingsSection: View {
                 Text("Bring in your Google Maps lists from a Google Takeout export.")
             }
         }
-        .listRowBackground(Color.surfaceRaised)
+        .listRowBackground(Color.panel)
     }
 }
