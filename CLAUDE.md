@@ -88,7 +88,7 @@ it is usable right now, then the facts, with one Directions button. Settings ope
 
 ## Stack (fixed)
 
-- Swift 6 language mode, SwiftUI, iOS 26.0 minimum, Xcode 27.2. iPhone only.
+- Swift 6 language mode, SwiftUI, iOS 26.0 minimum, Xcode 27.3. iPhone only.
 - XcodeGen: `project.yml` is the source of truth, `Sally.xcodeproj` is git-ignored. Sources
   are picked up by folder, so adding a file never needs a project edit. Run `xcodegen` after
   adding or removing files.
