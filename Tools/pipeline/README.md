@@ -157,9 +157,12 @@ a named photographer, taken in 1990 or later. The best of those wins: Commons' o
 (featured, quality and valued images) first, then a source the place's editors chose, then
 resolution, a landscape shape that crops well both to the detail screen's tall header and to a
 list's wide band, a recent camera, and the place's name in the title. A photo already used for
-another place loses points, so neighbours differ where they can. `photo_picks.json`, when it
-exists, overrides a choice by hand: `{"picks": [{"id": "<place id>", "file": "<Commons file>"}]}`,
-or `"file": null` for no photo.
+another place loses points, so neighbours differ where they can. A close-up of a species (a
+gull on the beach, a weevil on the track) is left out: its file sits in a species category and its
+title names the species. `photo_picks.json` holds what a look at the contact sheet decided:
+`{"picks": [{"id": "<place id>", "file": "<Commons file>"}], "rejects": ["<Commons file>"]}`. A
+pick names the file for a place, or `null` for none; a rejected file is never used, and its place
+takes its next best.
 
 Photos are saved as HEIC at most 1920 px on their long side (the detail header is about 1320 by
 1580 px on the largest iPhone), most notable place first, until 150 MB. `App/Resources/photos.json`

@@ -15,8 +15,10 @@ editors chose, then resolution, a landscape shape that crops well both to the de
 screen's tall header and to a list's wide band, and a recent camera. A photo already used for
 another place loses points, so neighbours (a fall and the walk to it) differ when they can.
 
-photo_picks.json overrides a choice by hand after looking at the contact sheet: a better file
-for a place, or none at all.
+photo_picks.json overrides choices by hand after looking at the contact sheet: "picks" names a
+better file for a place, or none at all, and "rejects" lists files never to use, so their places
+take their next best. Close-ups of a species (a gull on the beach, a weevil on the track) are
+left out by rule.
 
 Photos are saved as HEIC, at most PHOTO_SIDE on their long side, in App/Resources/Photos/,
 most notable first until APP_BUDGET bytes, and listed in App/Resources/photos.json with
@@ -50,6 +52,8 @@ COMMONS = "https://commons.wikimedia.org/w/api.php"
 SPARQL = "https://query.wikidata.org/sparql"
 CACHE = CACHE_DIR / "photos"
 PICKS = PIPELINE_DIR / "photo_picks.json"
+# Files never to use, from photo_picks.json's "rejects": the place takes its next best.
+REJECTS: set[str] = set()
 
 MIN_NOTABILITY = 40
 # Bytes of HEIC in the app, filled most notable place first.
@@ -73,7 +77,7 @@ NOT_A_PHOTO = re.compile(
 )
 # Scans of old prints and archive pictures: lovely history, wrong for a poster of today.
 HISTORICAL = re.compile(
-    r"black and white|monochrome|historical (images|photographs)|\b1[89]\d0s\b|"
+    r"black and white|monochrome|historical (images|photographs)|\b1[89]\d0s\b|\b(circa|c\.) ?1[89]\d\d\b|"
     r"burton brothers|alexander turnbull|te papa collections|auckland libraries|archives new zealand|"
     r"hocken|whites aviation|postcards|negatives|glass plate|lantern slides|sepia|old photographs",
     re.I,
@@ -336,6 +340,18 @@ def year(date: str) -> int | None:
     return int(m[0]) if m else None
 
 
+# A Commons species category: a genus, then a Latin epithet or two ("Nestor notabilis",
+# "Chroicocephalus novaehollandiae scopulinus"). The ending keeps out English ones such as
+# "Hot springs".
+TAXON = re.compile(r"([A-Z][a-z]+ [a-z]{3,}(?:us|is|ae|um|ii|i|a|or|ex|ax|ix|on))(?: [a-z]{3,})?")
+
+
+def names_a_species(file: dict) -> bool:
+    """A close-up of a bird, a fish or a fungus that happened to be taken there: the file sits
+    in a species category and its title names the species."""
+    return any((m := TAXON.fullmatch(c)) and m[1] in file["title"] for c in file["categories"])
+
+
 def looks_right(file: dict) -> bool:
     """The cheap test, from size, type, title and categories: a colour photograph that crops well."""
     w, h = file["width"], file["height"]
@@ -344,6 +360,7 @@ def looks_right(file: dict) -> bool:
         and not NOT_A_PHOTO.search(file["title"].rsplit(".", 1)[0])
         and not any(NOT_A_PHOTO.fullmatch(re.split(r" (?:of|in|at|on) ", c)[0]) for c in file["categories"])
         and not HISTORICAL.search(file["title"]) and not any(HISTORICAL.search(c) for c in file["categories"])
+        and not names_a_species(file) and file["title"] not in REJECTS
     )
 
 
@@ -493,12 +510,17 @@ def export(places: list[dict], chosen: dict[str, dict]) -> None:
             if not source.exists():
                 download(source_url(file), source)
             target = out_dir / f"{stem}.heic"
-            if not target.exists():
+            # sips now and then reports success without writing the file; a second try works.
+            for _ in range(2):
+                if target.exists():
+                    break
                 subprocess.run(
                     ["sips", "-Z", str(PHOTO_SIDE), "-s", "format", "heic", "-s", "formatOptions", HEIC_QUALITY,
                      str(source), "--out", str(target)],
                     check=True, capture_output=True,
                 )
+            if not target.exists():
+                raise RuntimeError(f"sips wrote no {target.name} from {source.name}")
             spent += target.stat().st_size
             files[title] = stem
             if len(files) % 50 == 0:
@@ -533,7 +555,9 @@ def main() -> None:
         f"{sum(bool(f['category']) for f in facts.values())} with a Commons category")
     titles = sorted({t for f in facts.values() for t in f["images"]})
     p18 = {f["title"]: f for f in cached("p18-files", lambda: titled_files(titles))}
-    picks = {p["id"]: p for p in json.loads(PICKS.read_text())["picks"]} if PICKS.exists() else {}
+    overrides = json.loads(PICKS.read_text()) if PICKS.exists() else {}
+    picks = {p["id"]: p for p in overrides.get("picks", [])}
+    REJECTS.update(t.removeprefix("File:") for t in overrides.get("rejects", []))
     chosen = choose(places, facts, p18, picks)
     log(f"photos: {len(chosen)} places have a usable photo")
     export(places, chosen)
