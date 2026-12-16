@@ -9,6 +9,7 @@ struct SallyApp: App {
     @State private var model = AppModel.shared
     @State private var preferences = Preferences.shared
     @State private var store = UserStore.shared
+    @State private var power = VanPower.shared
 
     init() {
         #if DEBUG
@@ -24,6 +25,7 @@ struct SallyApp: App {
                 .environment(model.eta)
                 .environment(model.weather)
                 .environment(store)
+                .environment(power)
                 .environment(Connectivity.shared)
                 .environment(PlaceSearch.shared)
                 .modelContainer(store.container)
@@ -110,9 +112,16 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             // Not before the scene is on screen: a background wake for the trip log may
             // connect it, and must not load the dataset or start following the location.
-            guard phase != .background else { return }
+            guard phase != .background else {
+                VanPower.shared.deactivate(.phone)
+                return
+            }
             Task { await model.start() }
-            if phase == .active { model.location.start() }
+            if phase == .active {
+                model.location.start()
+                // Hears the solar controller and asks after the River while Sally is open.
+                VanPower.shared.activate(.phone)
+            }
         }
     }
 }

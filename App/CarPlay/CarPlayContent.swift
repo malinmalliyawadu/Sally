@@ -19,6 +19,8 @@ nonisolated enum CarPlayAction: Hashable, Sendable {
     case category(PlaceCategory)
     /// Open the best things of one kind to see near here: walks, waterfalls.
     case sights(PlaceKind)
+    /// Open the van's power: the sun, both batteries, where to top up.
+    case power
 }
 
 /// The image at the leading edge of a row. All round and flat, like the phone's tiles.
@@ -40,8 +42,18 @@ nonisolated struct CarPlayItem: Hashable, Sendable {
     var action: CarPlayAction = .none
     /// A chevron, for rows that open another list.
     var showsDisclosure = false
+    /// A bar under the row, 0 to 1: how full a battery is, how hard the sun is shining. The
+    /// bar takes the start of the second line, so a row with one keeps its detail to
+    /// `barredDetailLength` characters.
+    var progress: Double?
+    /// A row that only tells something, such as a battery's level: it does nothing when
+    /// chosen, but reads at full strength, unlike an answer that is missing ("Nothing nearby").
+    var informs = false
 
-    var isEnabled: Bool { action != .none }
+    var isEnabled: Bool { action != .none || informs }
+
+    /// What a second line keeps beside a bar on the standard screen.
+    static let barredDetailLength = 30
 }
 
 nonisolated struct CarPlaySection: Hashable, Sendable {
@@ -196,6 +208,8 @@ nonisolated struct CarPlayInput: Sendable {
     var photoIDs: Set<String> = []
     var profile = TravelProfile()
     var sun: SunTimes?
+    /// The van's power. Nil until Malin sets it up on the phone.
+    var power: Power?
 
     func hits(for category: PlaceCategory) -> [PlaceHit] {
         if let essential = category.essential { return answers[essential] ?? [] }
@@ -216,7 +230,7 @@ nonisolated enum CarPlayContent {
 
     // MARK: Today
 
-    /// The four answers, then the day's ideas, then Tonight.
+    /// The van's power, then the four answers, then the day's ideas, then Tonight.
     ///
     /// Each answer row: the place name, then "Shower, 2.4 km, open 24 hours". With no
     /// answer anywhere the row reads "Shower" and "Nothing nearby" and cannot be chosen.
@@ -224,7 +238,12 @@ nonisolated enum CarPlayContent {
     /// away". Tonight is where to sleep, on a sunlight spot, then the light that is left
     /// ("Dark in 1 h 38 min" over "Sunset 8:47 pm"), which opens Sleep.
     ///
-    /// At most 4 + 5 + 2 rows, so a car that cuts lists to 12 while driving keeps them all.
+    /// Power, once it is set up, is the first row, with no header, so it is on screen without
+    /// scrolling ("power needs to be 1 tap away", 2026-12-16): whether to top up, over the sun
+    /// and the batteries as last heard, which opens the Power list. Being first, it is never
+    /// the row a short list cuts.
+    ///
+    /// At most 4 + 5 + 2 + 1 rows, so a car that cuts lists to 12 while driving keeps them all.
     static func today(_ input: CarPlayInput, limits: CarPlayLimits) -> CarPlayList {
         guard input.status == .ready else { return statusList(input.status) }
         let answers = Essential.allCases.map { essential -> CarPlayItem in
@@ -243,6 +262,9 @@ nonisolated enum CarPlayContent {
             )
         }
         var sections = [CarPlaySection(header: areaHeader(input.area), items: answers)]
+        if let power = input.power {
+            sections.insert(CarPlaySection(items: [powerItem(power)]), at: 0)
+        }
 
         let camp = tonightCamp(input.ideas.ideas)
         var groups: [(occasion: DayIdea.Occasion, items: [CarPlayItem])] = []

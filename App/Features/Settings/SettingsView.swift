@@ -38,10 +38,13 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsRoute.dieselLog) {
                         Text("Diesel log")
                     }
+                    NavigationLink(value: SettingsRoute.power) {
+                        Text("Power")
+                    }
                 } header: {
                     Text("Van")
                 } footer: {
-                    Text("Some camps are for certified self-contained vehicles only. The diesel log keeps your fill-ups and economy.")
+                    Text("Some camps are for certified self-contained vehicles only. The diesel log keeps your fill-ups and economy. Power hears the solar controller and the River.")
                 }
                 .tint(Color.bush)
                 .listRowBackground(Color.panel)
@@ -88,6 +91,7 @@ struct SettingsView: View {
                 switch route {
                 case .importGoogleMaps: GoogleMapsImportView()
                 case .dieselLog: DieselLogView()
+                case .power: PowerSetupView()
                 case .photoCredits: PhotoCreditsView()
                 }
             }
@@ -123,6 +127,8 @@ enum SettingsRoute: Hashable {
     case dieselLog
     /// Every photographer whose picture Sally carries.
     case photoCredits
+    /// The solar controller, the River and the panels (`PowerSetupView`).
+    case power
 }
 
 /// Sally herself at the top of Settings, on the ground with no panel around her.

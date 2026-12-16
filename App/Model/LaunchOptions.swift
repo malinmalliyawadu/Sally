@@ -64,6 +64,10 @@ import SallyCore
 ///   (`SALLY_POSTER` on stdout).
 /// - `-sallyMapStats`: print the map's frame counts and costs each second it moves
 ///   (`SALLY_MAP` on stdout).
+/// - `-sallyPower <sunny|river|plugin|none>`: show invented power readings (the sun charging
+///   hard; the River low; evening with a low house battery before a dull day; nothing set up)
+///   instead of listening to the van. Nothing is saved.
+/// - `-sallyScreen power`: open the Power screen on Today; `-sallyScreen powerSetup` its setup.
 /// - `-sallyMeasureLaunch`: print launch-to-ready time and memory footprint once the data
 ///   is loaded (`SALLY_METRICS` on stdout).
 nonisolated struct LaunchOptions: Sendable {
@@ -113,12 +117,15 @@ nonisolated struct LaunchOptions: Sendable {
     var stayIndex: Int?
     var seedTripStays: Int?
     var tripState: String?
+    var power: String?
 
     /// Screens `-sallyScreen` can open.
     enum Screen: String, Sendable {
         case settings
         case towns
         case saved
+        case power
+        case powerSetup = "powersetup"
     }
 
     static let current: LaunchOptions = {
@@ -185,6 +192,7 @@ nonisolated struct LaunchOptions: Sendable {
         options.stayIndex = value("sallyStay").flatMap { Int($0) }
         options.seedTripStays = value("sallySeedTripStays").flatMap { Int($0) }
         options.tripState = value("sallyTripState")?.lowercased()
+        options.power = value("sallyPower")?.lowercased()
         return options
         #else
         return LaunchOptions()

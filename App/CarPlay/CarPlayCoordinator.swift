@@ -8,7 +8,8 @@ import SallyCore
 /// ```
 /// Tab bar (root)
 /// ├─ Today   the four answers, the day's ideas, Tonight ──┐
-/// │            └─ Tonight's light ── Sleep list ──────────┤
+/// │            ├─ Tonight's light ── Sleep list ──────────┤
+/// │            └─ Power, with bars ── the gym or a powered site ┤
 /// ├─ Map     Today on the system map ─────────────────────┤
 /// ├─ Saved   saved places within 50 km, nearest first    │
 /// └─ Find    the eight categories ── category list ───────┤
@@ -61,16 +62,20 @@ final class CarPlayCoordinator {
     private var pushedLists: [(list: PushedList, renderer: CarPlayListRenderer)] = []
     /// The details screen, while it is on screen.
     private var details: (destination: CarPlayDestination, template: CPInformationTemplate, content: CarPlayDetails)?
+    private let power: VanPower
 
     /// A list pushed over a tab.
     private enum PushedList: Hashable {
         case category(PlaceCategory)
         case sights(PlaceKind)
+        /// The van's power. While it shows, `VanPower` listens eagerly.
+        case power
 
         var title: String {
             switch self {
             case .category(let category): category.title
             case .sights(let kind): kind.pluralName
+            case .power: CarPlayContent.powerTitle
             }
         }
     }
@@ -102,8 +107,10 @@ final class CarPlayCoordinator {
 
     init(
         interfaceController: CPInterfaceController, scene: CPTemplateApplicationScene,
-        model: AppModel = .shared, store: UserStore = .shared, planner: DayPlanner = .shared, trip: TripLog = .shared
+        model: AppModel = .shared, store: UserStore = .shared, planner: DayPlanner = .shared, trip: TripLog = .shared,
+        power: VanPower = .shared
     ) {
+        self.power = power
         self.interfaceController = interfaceController
         self.scene = scene
         self.model = model
@@ -141,6 +148,8 @@ final class CarPlayCoordinator {
         // provider resumes updates after a disconnect.
         model.location.start()
         startTask = Task { [model] in await model.start() }
+        // The van is the car: hear the solar controller and ask after the River while it shows.
+        power.activate(.car)
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.tick)
@@ -159,8 +168,10 @@ final class CarPlayCoordinator {
         mapAnchor = nil
         mapAround = nil
         mapAroundPending = nil
+        if pushedLists.contains(where: { $0.list == .power }) { power.unwatch() }
         pushedLists = []
         details = nil
+        power.deactivate(.car)
     }
 
     private func makeRootTemplate(for tab: CarPlayTab) -> CarPlayListRenderer {
@@ -194,6 +205,7 @@ final class CarPlayCoordinator {
         switch list {
         case .category(let category): CarPlayContent.category(category, input, limits: limits)
         case .sights(let kind): CarPlayContent.sights(kind, input, limits: limits)
+        case .power: CarPlayContent.power(input, limits: limits)
         }
     }
 
@@ -228,6 +240,8 @@ final class CarPlayCoordinator {
         map?.show(CarPlayMapContent.map(input))
 
         let onScreen = Set(interfaceController.templates.map(ObjectIdentifier.init))
+        let gone = pushedLists.filter { !onScreen.contains(ObjectIdentifier($0.renderer.template)) }
+        if gone.contains(where: { $0.list == .power }) { power.unwatch() }
         pushedLists.removeAll { !onScreen.contains(ObjectIdentifier($0.renderer.template)) }
         for (list, renderer) in pushedLists {
             renderer.show(content(for: list, input, limits: limits))
@@ -276,6 +290,12 @@ final class CarPlayCoordinator {
         input.answers = Dictionary(uniqueKeysWithValues: Essential.allCases.map { ($0, model.answers(for: $0)) })
         input.topUps = Dictionary(uniqueKeysWithValues: TopUp.allCases.map { ($0, model.nearby($0)) })
         input.sun = Sun.times(on: now, at: origin)
+        if power.isSetUp {
+            let topUps = model.powerTopUps()
+            input.power = CarPlayInput.Power(
+                outlook: power.outlook(now: now), ratedWatts: power.array.ratedWatts, gym: topUps.gym, site: topUps.site
+            )
+        }
         input.ideas = ideas(origin: origin, now: now)
         input.sights = sights(origin: origin)
         if map != nil {
@@ -399,6 +419,8 @@ final class CarPlayCoordinator {
             push(.sights(kind))
         case .go(let destination):
             go(to: destination)
+        case .power:
+            push(.power)
         }
     }
 
@@ -409,6 +431,7 @@ final class CarPlayCoordinator {
         let renderer = CarPlayListRenderer(title: list.title, artwork: artwork) { [weak self] in self?.perform($0) }
         renderer.show(content(for: list, makeInput(now: AppClock.now), limits: limits))
         pushedLists.append((list, renderer))
+        if list == .power { power.watch() }
         interfaceController.pushTemplate(renderer.template, animated: true, completion: nil)
     }
 

@@ -12,6 +12,7 @@ struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(UserStore.self) private var store
     @Environment(ETAService.self) private var eta
+    @Environment(VanPower.self) private var power
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -62,6 +63,7 @@ struct TodayView: View {
         .sheet(isPresented: $settingsShown) { SettingsView() }
         .sheet(isPresented: $townsShown) { TownPicker() }
         .task { await tick() }
+        .task { openLaunchScreen() }
         .onChange(of: model.origin) { refresh() }
         .onChange(of: model.dataState) { refresh() }
         .onChange(of: store.revision) { refresh() }
@@ -154,6 +156,9 @@ struct TodayView: View {
         return VStack(spacing: Space.sm) {
             HStack(spacing: Space.sm) {
                 GoButton(placeName: idea.hero.name) { go(idea) }
+                PowerGlance(face: .init(outlook: power.outlook(now: now), isSetUp: power.isSetUp)) {
+                    path.append(.power)
+                }
                 RoundButton("Settings", systemImage: "gearshape.fill") { settingsShown = true }
             }
             if let town = planningTown {
@@ -273,7 +278,22 @@ struct TodayView: View {
             PinDetailView(key: key)
         case .category(let category):
             CategoryListView(category: category, zoom: zoom) { path.append(.place($0)) }
+        case .power:
+            PowerView(open: { path.append(.place($0)) }, setUp: { path.append(.powerSetup) })
+        case .powerSetup:
+            PowerSetupView()
         }
+    }
+
+    /// `-sallyScreen power` and `-sallyScreen powerSetup` (DEBUG): open on the Power screen.
+    private func openLaunchScreen() {
+        #if DEBUG
+        switch LaunchOptions.current.screen {
+        case .power: path = [.power]
+        case .powerSetup: path = [.power, .powerSetup]
+        default: break
+        }
+        #endif
     }
 
     // MARK: Keeping up
@@ -419,6 +439,9 @@ enum TodayRoute: Hashable {
     case place(Place)
     case pin(String)
     case category(PlaceCategory)
+    /// Solar, the batteries and where to top up.
+    case power
+    case powerSetup
 }
 
 /// Planning around a town: whose town it is, a way to change it and a way back to here.
