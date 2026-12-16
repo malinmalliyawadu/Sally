@@ -6,11 +6,13 @@ import UIKit
 /// tiles draw it:
 /// - `.spot`: an ink spot with a paper pictogram (`ServiceTile`, ink tone);
 /// - `.lamp`: a sunlight spot with an ink pictogram (`ServiceTile`, lamp tone);
+/// - `.selected`: a flame spot with a paper pictogram, the chosen pin on the map;
 /// - `.photo`: the place's lead photo in a rounded square (`PlaceTile`): the one the phone shows
 ///   this session (`PlacePictures`), Google's when it has one, else the bundled Commons photo.
 ///   Small and uncredited, as Google allows for a thumbnail whose credited photo is on the phone.
 ///
-/// Images are drawn at exactly `CPListItem.maximumImageSize`, at the car display's own scale
+/// Images are drawn at exactly `size`: `CPListItem.maximumImageSize` for rows, the
+/// point-of-interest pin sizes for the map; at the car display's own scale
 /// (`CPInterfaceController.carTraitCollection.displayScale`, never the phone's), as the
 /// CarPlay Developer Guide asks. Flat colour only: no gradients, no shadows.
 ///
@@ -21,11 +23,22 @@ import UIKit
 /// Photos decode off the main thread. Until one has, its row shows the place's spot, and
 /// `photoDidLoad` runs once it is ready so the lists can swap it in.
 ///
+/// Pins on the map are drawn as the phone's map markers (`MarkerSpot`): the same discs inside
+/// a paper ring (an ink ring round a lamp), and the same inks on a light or a dark map, so a
+/// pin keeps its edge on any map without a shadow.
+///
 /// Every image is cached, so updating a list as the van moves draws nothing new.
 @MainActor
 final class CarPlayArtworkRenderer {
+    /// Rows in a list, or pins on the map.
+    enum Use {
+        case row
+        case pin
+    }
+
     let size: CGSize
     let scale: CGFloat
+    let use: Use
     /// Runs when a photo has decoded and `image(for:)` will now return it.
     var photoDidLoad: (() -> Void)?
 
@@ -37,11 +50,12 @@ final class CarPlayArtworkRenderer {
     private var requested: Set<String> = []
 
     init(
-        size: CGSize, scale: CGFloat, photos: PhotoCatalog = .shared, pictures: PlacePictures = .shared,
+        size: CGSize, scale: CGFloat, use: Use = .row, photos: PhotoCatalog = .shared, pictures: PlacePictures = .shared,
         places: @escaping (String) -> Place? = { AppModel.shared.place(id: $0) }
     ) {
         self.size = size
         self.scale = max(1, scale)
+        self.use = use
         self.photos = photos
         self.pictures = pictures
         self.places = places
@@ -51,11 +65,16 @@ final class CarPlayArtworkRenderer {
         if let cached = cache[artwork] { return cached }
         switch artwork {
         case .spot(let symbol):
-            let image = spot(symbol, fill: (Ink.spotLight, Ink.spotDark), glyph: Ink.paper)
+            let fill = use == .pin ? (Ink.keyInk, Ink.keyInk) : (Ink.spotLight, Ink.spotDark)
+            let image = spot(symbol, fill: fill, glyph: Ink.paper, ring: Ink.paper)
             cache[artwork] = image
             return image
         case .lamp(let symbol):
-            let image = spot(symbol, fill: (Ink.sunlight, Ink.sunlight), glyph: Ink.keyInk)
+            let image = spot(symbol, fill: (Ink.sunlight, Ink.sunlight), glyph: Ink.keyInk, ring: Ink.keyInk)
+            cache[artwork] = image
+            return image
+        case .selected(let symbol):
+            let image = spot(symbol, fill: (Ink.flame, Ink.flame), glyph: Ink.paper, ring: Ink.paper)
             cache[artwork] = image
             return image
         case .photo(let placeID, let symbol):
@@ -72,12 +91,15 @@ final class CarPlayArtworkRenderer {
     private enum Measure {
         static let glyph: CGFloat = 18.0 / 42.0
         static let photoRadius: CGFloat = 0.26
+        /// `MarkerSpot`'s 2 pt paper ring on a 34 pt marker.
+        static let ring: CGFloat = 2.0 / 34.0
     }
 
     private enum Ink {
         static let spotLight = UIColor(Color.keyInk)
         static let spotDark = UIColor(Color.keyInkRule)
         static let sunlight = UIColor(Color.sunlight)
+        static let flame = UIColor(Color.flame)
         static let keyInk = UIColor(Color.keyInk)
         static let paper = UIColor(Color.paper)
     }
@@ -87,15 +109,20 @@ final class CarPlayArtworkRenderer {
         return CGRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
     }
 
-    /// A round spot of flat ink with a pictogram centred on it.
-    private func spot(_ symbol: String, fill: (light: UIColor, dark: UIColor), glyph: UIColor) -> UIImage? {
+    /// A round spot of flat ink with a pictogram centred on it; on the map, inside a ring.
+    private func spot(_ symbol: String, fill: (light: UIColor, dark: UIColor), glyph: UIColor, ring: UIColor) -> UIImage? {
         let rect = square
         guard rect.width > 0,
               let pictogram = symbolImage(symbol, pointSize: rect.width * Measure.glyph, color: glyph) else { return nil }
+        let inset = use == .pin ? rect.width * Measure.ring : 0
         return appearances { style in
             render { _ in
+                if use == .pin {
+                    ring.setFill()
+                    UIBezierPath(ovalIn: rect).fill()
+                }
                 (style == .dark ? fill.dark : fill.light).setFill()
-                UIBezierPath(ovalIn: rect).fill()
+                UIBezierPath(ovalIn: rect.insetBy(dx: inset, dy: inset)).fill()
                 Self.drawCentered(pictogram, in: rect)
             }
         }

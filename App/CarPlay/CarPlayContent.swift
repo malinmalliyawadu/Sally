@@ -29,6 +29,8 @@ nonisolated enum CarPlayArtwork: Hashable, Sendable {
     case lamp(symbol: String)
     /// The place's bundled photo, like `PlaceTile`; its spot stands in until it has decoded.
     case photo(placeID: String, symbol: String)
+    /// A flame spot with a paper pictogram: the chosen pin on the map.
+    case selected(symbol: String)
 }
 
 nonisolated struct CarPlayItem: Hashable, Sendable {
@@ -155,6 +157,28 @@ nonisolated struct CarPlayInput: Sendable {
         var hits: [PlaceHit]
     }
 
+    /// The Map tab: Today on a map, around the van or around where he moved the map.
+    struct Map: Sendable {
+        /// Where he has moved the map to, away from the van, and the town nearest it.
+        struct Anchor: Hashable, Sendable {
+            var coordinate: Coordinate
+            var town: String?
+        }
+
+        /// What stands around the anchor, ranked from there.
+        struct Around: Sendable {
+            /// Best first per need.
+            var needs: [Essential: [PlaceHit]]
+            /// The best things to see near it, best first.
+            var sights: [PlaceHit]
+        }
+
+        /// Nil while the pins follow the van: then the van's answers and ideas stand on it.
+        var anchor: Anchor?
+        /// Around the anchor. Nil until worked out.
+        var around: Around?
+    }
+
     var status: Status
     var now: Date
     var origin: Coordinate?
@@ -167,6 +191,7 @@ nonisolated struct CarPlayInput: Sendable {
     var ideas = Ideas()
     /// Kinds with something to see, in `DiscoverSnapshot.kindOrder`. Nil until worked out.
     var sights: [Sights]?
+    var map = Map()
     /// Place ids with a bundled photo (`PhotoCatalog`).
     var photoIDs: Set<String> = []
     var profile = TravelProfile()
@@ -349,7 +374,8 @@ nonisolated enum CarPlayContent {
         return place.name.hasPrefix(kind) ? String(place.name.dropFirst(kind.count)) : place.name
     }
 
-    private static func destination(place: Place?, saved: SavedItem?, origin: Coordinate?) -> CarPlayDestination? {
+    /// Where choosing a place or saved thing sends him: nil for a pin with nowhere to go.
+    static func destination(place: Place?, saved: SavedItem?, origin: Coordinate?) -> CarPlayDestination? {
         if let place {
             return .place(place, distanceMeters: origin.map { Geo.distance($0, place.coordinate) } ?? 0)
         }
