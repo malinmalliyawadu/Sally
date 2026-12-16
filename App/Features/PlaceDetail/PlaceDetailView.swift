@@ -25,6 +25,12 @@ struct PlaceDetailView: View {
     @State private var pushed: Place?
     @State private var appliedLaunch = false
     @State private var now = AppClock.now
+    @State private var art: DetailArt
+
+    init(place: Place) {
+        self.place = place
+        _art = State(initialValue: .forPlace(place))
+    }
 
     enum DetailSheet: String, Identifiable {
         case logPrice
@@ -35,7 +41,7 @@ struct PlaceDetailView: View {
     var body: some View {
         let origin = model.origin
         DetailScaffold(
-            name: place.name, kindLine: kindLine, art: .forPlace(place), distance: distance(from: origin),
+            name: place.name, kindLine: kindLine, art: art, distance: distance(from: origin),
             now: now, scrollTo: launchScrollTarget
         ) {
             content(now: now, origin: origin)

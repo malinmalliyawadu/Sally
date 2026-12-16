@@ -107,7 +107,7 @@ struct PlaceTile: View {
         // The photo and the spot share one box, so names line up down a mixed list.
         Group {
             if let place, let photo = PhotoCatalog.shared.photo(for: place.id) {
-                PhotoImage(photo: photo, maxPixels: 240)
+                PhotoImage(subject: PhotoSubject(place: place, bundled: photo))
                     .clipShape(.rect(cornerRadius: side * 0.26, style: .continuous))
             } else {
                 ServiceTile(symbol: symbol, size: size)

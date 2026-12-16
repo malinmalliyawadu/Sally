@@ -1,0 +1,7 @@
+// Build settings for every configuration of Sally.
+//
+// The Google Places key for place photos is not committed. Put it in Secrets.xcconfig beside
+// this file (git ignores it), as in Secrets.example.xcconfig. Without it, Sally shows her
+// bundled Wikimedia Commons photos only.
+GOOGLE_PLACES_API_KEY =
+#include? "Secrets.xcconfig"

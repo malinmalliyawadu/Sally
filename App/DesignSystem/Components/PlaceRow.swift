@@ -53,6 +53,7 @@ struct PlaceRow: View {
                     .padding(.trailing, Space.xs)
             }
         }
+        .prefetchesPhoto(of: place)
     }
 
     private var rowButton: some View {

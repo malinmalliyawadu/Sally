@@ -141,7 +141,7 @@ private struct SavedLeadRow: View {
     @ViewBuilder
     private var tile: some View {
         if let place = hit.item.place, let photo = PhotoCatalog.shared.photo(for: place.id) {
-            PhotoImage(photo: photo, maxPixels: 240)
+            PhotoImage(subject: PhotoSubject(place: place, bundled: photo))
                 .frame(width: 52, height: 52)
                 .clipShape(.rect(cornerRadius: Radius.tile, style: .continuous))
                 .accessibilityHidden(true)

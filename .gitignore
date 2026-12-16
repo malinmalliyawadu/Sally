@@ -11,3 +11,4 @@ __pycache__/
 Tools/pipeline/.cache/
 .env
 .claude/settings.local.json
+Config/Secrets.xcconfig

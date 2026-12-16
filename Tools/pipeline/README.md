@@ -140,7 +140,40 @@ How it is made:
 
 ## Photos
 
-`photos.py` walks discover.json from the most notable down and looks for one photo per place: the image Wikidata holds for it, else a Commons photo taken within 2.5 km whose file name carries the place's own name. It must be a JPEG of at least 1200 by 800 with a named photographer and a CC0, public domain, CC BY or CC BY-SA licence. Photos are resized, saved as HEIC in `App/Resources/Photos/` and listed in `App/Resources/photos.json` with their credit. `clean_author` strips Commons' boilerplate from the credit and never the name. Responses and originals are cached under `.cache/photos/`.
+The app's photos come from Google Places first, live, when the build has a key (see
+`App/Model/GooglePlaces.swift`). The bundled photos built here are the fallback: without a key
+or a signal, and for places Google does not know.
+
+`photos.py` takes every place in discover.json with a notability of at least 40, most notable
+first, and gathers candidates from four sources: the place's Wikidata image (P18), Commons files
+whose structured data says they depict it (P180), files in its Commons category (P373 or its
+Commons sitelink), and files taken within 2.5 km whose title or categories carry its name.
+
+A first, cheap pass reads each candidate's size, type and categories. It must be a colour
+photograph (a JPEG, not a map, a sign, a scan of an old print or an archive picture), at least
+1000 px on its short side and no wider than 1.9 to 1. The six best by that pass have their
+licence, photographer and date read; a photo must be CC0, public domain, CC BY or CC BY-SA, with
+a named photographer, taken in 1990 or later. The best of those wins: Commons' own assessments
+(featured, quality and valued images) first, then a source the place's editors chose, then
+resolution, a landscape shape that crops well both to the detail screen's tall header and to a
+list's wide band, a recent camera, and the place's name in the title. A photo already used for
+another place loses points, so neighbours differ where they can. A close-up of a species (a
+gull on the beach, a weevil on the track) is left out: its file sits in a species category and its
+title names the species. `photo_picks.json` holds what a look at the contact sheet decided:
+`{"picks": [{"id": "<place id>", "file": "<Commons file>"}], "rejects": ["<Commons file>"]}`. A
+pick names the file for a place, or `null` for none; a rejected file is never used, and its place
+takes its next best.
+
+Photos are saved as HEIC at most 1920 px on their long side (the detail header is about 1320 by
+1580 px on the largest iPhone), most notable place first, until 150 MB. `App/Resources/photos.json`
+lists each with its pixel size, photographer, licence and page. `clean_author` strips Commons'
+boilerplate from the credit and never the name. Responses and originals are cached under
+`.cache/photos/`.
+
+Wikimedia allows 10 requests a minute from a client whose user agent gives no contact, 200 with
+one, so the script's user agent carries the repository's address. It sends one request at a time,
+at most two a second, and waits as long as a 429's Retry-After asks. Bursts are still throttled
+now and then, so a run from an empty cache takes a couple of hours.
 
 ## Known gaps
 

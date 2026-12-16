@@ -397,7 +397,7 @@ private struct SeeLeadCard: View {
     let entry: SeeEntry
 
     var body: some View {
-        let photo = PhotoCatalog.shared.photo(for: entry.lead.place.id)
+        let photo = PhotoCatalog.shared.photo(for: entry.lead.place.id).map { PhotoSubject(place: entry.lead.place, bundled: $0) }
         VStack(alignment: .leading, spacing: 0) {
             SeePicture(entry: entry, photo: photo, glyph: 56)
                 .frame(height: 228)
@@ -414,8 +414,8 @@ private struct SeeLeadCard: View {
                     .font(.body.weight(.semibold))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                if let photo {
-                    Text("Photo: \(photo.credit)")
+                if let photo, let credit = PlacePictures.shared.credit(for: photo) {
+                    Text(credit)
                         .font(.caption)
                         .foregroundStyle(Color.paperDim)
                         .lineLimit(1)
@@ -440,7 +440,7 @@ private struct SeeCard: View {
     @ScaledMetric(relativeTo: .body) private var width: CGFloat = 176
 
     var body: some View {
-        let photo = PhotoCatalog.shared.photo(for: entry.lead.place.id)
+        let photo = PhotoCatalog.shared.photo(for: entry.lead.place.id).map { PhotoSubject(place: entry.lead.place, bundled: $0) }
         VStack(alignment: .leading, spacing: 0) {
             SeePicture(entry: entry, photo: photo, glyph: 36)
                 .frame(height: 132)
@@ -453,7 +453,7 @@ private struct SeeCard: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.paperDim)
                     .lineLimit(1)
-                Text(photo.map { "Photo: \($0.author)" } ?? entry.lead.place.name)
+                Text(photo.flatMap(PlacePictures.shared.photographer(for:)).map { "Photo: \($0)" } ?? entry.lead.place.name)
                     .font(.caption2)
                     .foregroundStyle(Color.paperDim)
                     .lineLimit(1)
@@ -472,12 +472,12 @@ private struct SeeCard: View {
 /// The photo of the entry's lead place, or its pictogram in sunlight on a raised ink.
 private struct SeePicture: View {
     let entry: SeeEntry
-    let photo: PlacePhoto?
+    let photo: PhotoSubject?
     let glyph: CGFloat
 
     var body: some View {
         if let photo {
-            PhotoImage(photo: photo, maxPixels: 960)
+            PhotoImage(subject: photo)
         } else {
             Color.keyInkRaised
                 .overlay {

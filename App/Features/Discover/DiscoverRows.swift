@@ -45,6 +45,7 @@ struct DiscoverRow: View {
         .buttonStyle(PlaceRowStyle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Shows details")
+        .prefetchesPhoto(of: hit.place)
     }
 }
 
@@ -55,12 +56,12 @@ struct DiscoverLead: View {
     let open: () -> Void
 
     var body: some View {
-        let photo = PhotoCatalog.shared.photo(for: hit.place.id)
+        let photo = PhotoCatalog.shared.photo(for: hit.place.id).map { PhotoSubject(place: hit.place, bundled: $0) }
         VStack(alignment: .leading, spacing: 0) {
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 0) {
                     if let photo {
-                        PhotoImage(photo: photo, maxPixels: 960)
+                        PhotoImage(subject: photo)
                             .frame(height: 220)
                             .frame(maxWidth: .infinity)
                     } else {
@@ -99,7 +100,7 @@ struct DiscoverLead: View {
                 .padding(.top, Space.xxs)
                 .padding(.bottom, photo == nil ? Space.md : Space.xxs)
             if let photo {
-                PhotoCredit(photo: photo, color: .paperDim)
+                PhotoCredit(subject: photo, color: .paperDim)
                     .padding(.horizontal, Space.md)
                     .padding(.bottom, Space.xxs)
             }
@@ -108,6 +109,7 @@ struct DiscoverLead: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.keyInk)
         .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
+        .prefetchesPhoto(of: hit.place)
     }
 }
 

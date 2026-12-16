@@ -34,8 +34,12 @@ These replace every earlier decision about screens, tabs and looks:
   MapKit and never shows Apple or Google tiles. Directions still always open in the Maps app.
 - **The trip log is automatic.** Sally notes overnight stops by herself, which needs the Always
   location permission. No other background tracking, nothing leaves the phone.
-- **Photos**: openly licensed Wikimedia Commons photos for the best few hundred sights, bundled,
-  photographers credited.
+- **Photos**: Google Places photos first, openly licensed Wikimedia Commons photos as the
+  fallback (2026-12-16: "build google and use CC images as fallback"; he does not need every
+  photo to work in flight mode). Commons photos are bundled for the best places, photographers
+  credited; Google's are fetched live, held in memory only, credited "<author>, Google Maps"
+  and linked to the photo on Google Maps, as Google's terms ask. Without a key or a signal,
+  Commons only. See "Photos" under Data.
 - **Lettering is Gabarito** (he picked it over Shrikhand and Sansita).
 - **Sally is a white Mercedes Sprinter.** Draw her as one.
 
@@ -84,7 +88,7 @@ it is usable right now, then the facts, with one Directions button. Settings ope
 
 ## Stack (fixed)
 
-- Swift 6 language mode, SwiftUI, iOS 26.0 minimum, Xcode 27.2. iPhone only.
+- Swift 6 language mode, SwiftUI, iOS 26.0 minimum, Xcode 27.3. iPhone only.
 - XcodeGen: `project.yml` is the source of truth, `Sally.xcodeproj` is git-ignored. Sources
   are picked up by folder, so adding a file never needs a project edit. Run `xcodegen` after
   adding or removing files.
@@ -103,6 +107,11 @@ it is usable right now, then the facts, with one Directions button. Settings ope
 - CoreLocation for position, and visit monitoring for the trip log. MapKit only for
   `MKDirections` ETAs, name lookups and opening Maps. No `Map` views.
 - Open-Meteo for tonight's weather (free, no key).
+- Google Places API (New) for place photos only (`App/Model/GooglePlaces.swift`,
+  `PlacePictures.swift`). The key is in `Config/Secrets.xcconfig`, git-ignored; see
+  `Config/Secrets.example.xcconfig`. Finding a place and listing its photos use the free
+  ids-only SKUs; each photo shown is one paid download (1,000 a month free). Place ids are
+  kept on the phone; photos never are.
 - No third-party Swift dependencies. No backend. No analytics.
 - Bundle id `nz.malin.sally`, team `WDB2HN7DW7`.
 
