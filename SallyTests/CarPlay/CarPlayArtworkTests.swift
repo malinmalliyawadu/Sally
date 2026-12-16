@@ -45,6 +45,35 @@ struct CarPlayArtworkTests {
         }
     }
 
+    @Test func `The chosen pin is a flame spot with a paper pictogram`() throws {
+        let renderer = CarPlayArtworkRenderer(size: size, scale: scale)
+        let image = try #require(renderer.image(for: .selected(symbol: "fuelpump.fill")))
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let drawn = try variant(image, style)
+            #expect(try pixel(drawn, at: CGPoint(x: size.width / 2, y: size.height * 0.08)).matches(Color.flame))
+            #expect(try ink(in: drawn).contains { $0.matches(Color.paper) })
+            save(drawn, "selected-\(style == .dark ? "dark" : "light")")
+        }
+    }
+
+    @Test func `A pin is the phone's map marker, ink in a paper ring on any map`() throws {
+        let side: CGFloat = 68
+        let renderer = CarPlayArtworkRenderer(size: CGSize(width: side, height: side), scale: scale, use: .pin)
+        let spot = try #require(renderer.image(for: .spot(symbol: "shower.fill")))
+        let lamp = try #require(renderer.image(for: .lamp(symbol: "tent.fill")))
+        let edge = CGPoint(x: side / 2, y: 1)
+        let inside = CGPoint(x: side / 2, y: side * 0.12)
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let drawn = try variant(spot, style)
+            #expect(try pixel(drawn, at: edge).matches(Color.paper))
+            #expect(try pixel(drawn, at: inside).matches(Color.keyInk))
+            let lit = try variant(lamp, style)
+            #expect(try pixel(lit, at: edge).matches(Color.keyInk))
+            #expect(try pixel(lit, at: inside).matches(Color.sunlight))
+            save(drawn, "pin-\(style == .dark ? "dark" : "light")")
+        }
+    }
+
     @Test func `A photo stands in as its spot, then arrives in a rounded square`() async throws {
         let catalog = PhotoCatalog.shared
         let photo = try #require(catalog.photos.first, "The app bundles photos")

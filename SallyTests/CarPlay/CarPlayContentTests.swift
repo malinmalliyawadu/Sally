@@ -267,12 +267,15 @@ struct CarPlayContentTests {
     }
 
     @Test func `Tabs keep Today first when the car allows fewer`() {
-        #expect(CarPlayTab.allCases == [.today, .saved, .find])
-        #expect(CarPlayTab.shown(maximum: 4) == [.today, .saved, .find])
+        #expect(CarPlayTab.allCases == [.today, .map, .saved, .find])
+        #expect(CarPlayTab.shown(maximum: 4) == [.today, .map, .saved, .find])
+        #expect(CarPlayTab.shown(maximum: 3) == [.today, .saved, .find])
         #expect(CarPlayTab.shown(maximum: 2) == [.today, .saved])
         #expect(CarPlayTab.shown(maximum: 0) == [.today])
         #expect(CarPlayTab.today.title == AppTab.today.title)
         #expect(CarPlayTab.today.symbol == AppTab.today.symbol)
+        #expect(CarPlayTab.map.title == AppTab.map.title)
+        #expect(CarPlayTab.map.symbol == AppTab.map.symbol)
     }
 
     // MARK: Details and directions

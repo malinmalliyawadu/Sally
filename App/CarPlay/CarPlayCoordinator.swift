@@ -9,6 +9,7 @@ import SallyCore
 /// Tab bar (root)
 /// ├─ Today   the four answers, the day's ideas, Tonight ──┐
 /// │            └─ Tonight's light ── Sleep list ──────────┤
+/// ├─ Map     Today on the system map ─────────────────────┤
 /// ├─ Saved   saved places within 50 km, nearest first    │
 /// └─ Find    the eight categories ── category list ───────┤
 ///            things to see by kind ── that kind's list ───┤
@@ -16,6 +17,10 @@ import SallyCore
 ///                                                            directions start in Maps, and
 ///                                                            its details wait behind Maps
 /// ```
+/// The Map tab is a point-of-interest template, the only map the fueling category allows: the
+/// system's map with Today's places on it, around the van, or around where Malin has moved
+/// the map (`CarPlayMapContent.anchor`).
+///
 /// The fueling category allows three templates deep including the root, so the deepest
 /// path (Find, a list, a place) fits exactly; `maximumDepth` guards it anyway.
 ///
@@ -43,7 +48,15 @@ final class CarPlayCoordinator {
 
     private let planner: DayPlanner
     private let trip: TripLog
+    /// The list tabs; the Map tab is `map`.
     private var tabs: [(tab: CarPlayTab, renderer: CarPlayListRenderer)] = []
+    private var map: CarPlayMapRenderer?
+    /// Where Malin has moved the map, away from the van. Nil while the pins follow the van.
+    private var mapAnchor: Coordinate?
+    /// What stands around the anchor, the key it was worked out for, and the key of the one
+    /// being worked out.
+    private var mapAround: (key: AroundKey, around: CarPlayInput.Map.Around)?
+    private var mapAroundPending: AroundKey?
     /// Lists pushed from Find or Tonight, while they are on screen.
     private var pushedLists: [(list: PushedList, renderer: CarPlayListRenderer)] = []
     /// The details screen, while it is on screen.
@@ -60,6 +73,14 @@ final class CarPlayCoordinator {
             case .sights(let kind): kind.pluralName
             }
         }
+    }
+
+    /// What the map's pins around the anchor were ranked for: a new one ranks again.
+    private struct AroundKey: Hashable {
+        /// Rounded to about 250 m, as the phone's map does.
+        let center: Coordinate
+        let profile: TravelProfile
+        let catalogCount: Int
     }
 
     /// Things to see by kind for Find, the key they were worked out for, and the key of the
@@ -99,10 +120,19 @@ final class CarPlayCoordinator {
     // MARK: Lifecycle
 
     func connect() {
-        tabs = CarPlayTab.shown(maximum: CPTabBarTemplate.maximumTabCount).map { tab in
-            (tab, makeRootTemplate(for: tab))
+        var templates: [CPTemplate] = []
+        for tab in CarPlayTab.shown(maximum: CPTabBarTemplate.maximumTabCount) {
+            if tab == .map {
+                let map = makeMap()
+                self.map = map
+                templates.append(map.template)
+            } else {
+                let renderer = makeRootTemplate(for: tab)
+                tabs.append((tab, renderer))
+                templates.append(renderer.template)
+            }
         }
-        let tabBar = CPTabBarTemplate(templates: tabs.map(\.renderer.template))
+        let tabBar = CPTabBarTemplate(templates: templates)
         refresh()
         interfaceController.setRootTemplate(tabBar, animated: false, completion: nil)
 
@@ -125,6 +155,10 @@ final class CarPlayCoordinator {
         tickTask = nil
         startTask = nil
         tabs = []
+        map = nil
+        mapAnchor = nil
+        mapAround = nil
+        mapAroundPending = nil
         pushedLists = []
         details = nil
     }
@@ -136,12 +170,23 @@ final class CarPlayCoordinator {
         return renderer
     }
 
+    private func makeMap() -> CarPlayMapRenderer {
+        let map = CarPlayMapRenderer(scale: interfaceController.carTraitCollection.displayScale) { [weak self] in
+            self?.perform($0)
+        }
+        map.template.tabTitle = CarPlayTab.map.title
+        map.template.tabImage = UIImage(systemName: CarPlayTab.map.symbol)
+        map.mapDidMove = { [weak self] in self?.mapMoved(to: $0) }
+        return map
+    }
+
     /// The one place that says what each tab shows.
     private func content(for tab: CarPlayTab, _ input: CarPlayInput, limits: CarPlayLimits) -> CarPlayList {
         switch tab {
         case .today: CarPlayContent.today(input, limits: limits)
         case .saved: CarPlayContent.saved(input, limits: limits)
         case .find: CarPlayContent.find(input, limits: limits)
+        case .map: preconditionFailure("The Map tab is a point-of-interest template, drawn by CarPlayMapRenderer")
         }
     }
 
@@ -180,6 +225,7 @@ final class CarPlayCoordinator {
         for (tab, renderer) in tabs {
             renderer.show(content(for: tab, input, limits: limits))
         }
+        map?.show(CarPlayMapContent.map(input))
 
         let onScreen = Set(interfaceController.templates.map(ObjectIdentifier.init))
         pushedLists.removeAll { !onScreen.contains(ObjectIdentifier($0.renderer.template)) }
@@ -232,6 +278,9 @@ final class CarPlayCoordinator {
         input.sun = Sun.times(on: now, at: origin)
         input.ideas = ideas(origin: origin, now: now)
         input.sights = sights(origin: origin)
+        if map != nil {
+            input.map = mapInput()
+        }
         // Ask Google, for free, which of the sights in the car's lists it has photos of.
         for place in (input.sights ?? []).flatMap({ $0.hits.prefix(CarPlayLimits.drivingCap).map(\.place) }) + input.ideas.places.values {
             PlacePictures.shared.prefetch(place)
@@ -289,6 +338,43 @@ final class CarPlayCoordinator {
             self.scheduleRefresh()
         }
         return sights?.kinds
+    }
+
+    /// Where the map was moved to and what stands around it. Returns what stood around the
+    /// last place while the new one is worked out, and refreshes the map when it lands.
+    private func mapInput() -> CarPlayInput.Map {
+        var map = CarPlayInput.Map()
+        guard let mapAnchor else { return map }
+        map.anchor = .init(coordinate: mapAnchor, town: model.gazetteer.nearest(to: mapAnchor)?.town.name)
+        map.around = mapAround?.around
+
+        let catalog = model.catalog, profile = model.profile
+        let key = AroundKey(
+            center: Coordinate(lat: (mapAnchor.lat * 400).rounded() / 400, lon: (mapAnchor.lon * 400).rounded() / 400),
+            profile: profile, catalogCount: catalog.places.count
+        )
+        guard mapAround?.key != key, mapAroundPending != key else { return map }
+        mapAroundPending = key
+        Task { [weak self] in
+            let around = await CarPlayMapContent.around(center: mapAnchor, catalog: catalog, profile: profile)
+            guard let self, self.mapAroundPending == key else { return }
+            self.mapAround = (key, around)
+            self.mapAroundPending = nil
+            self.scheduleRefresh()
+        }
+        return map
+    }
+
+    /// The map was moved, by Malin or by the template framing new pins: the pins follow the
+    /// van while it is in view, and rank from the middle of the map once it is not.
+    private func mapMoved(to region: CarPlayMapRegion) {
+        guard let map else { return }
+        let anchor = CarPlayMapContent.anchor(
+            after: region, current: mapAnchor, pins: map.pins.map(\.coordinate), van: model.origin
+        )
+        guard anchor != mapAnchor else { return }
+        mapAnchor = anchor
+        scheduleRefresh()
     }
 
     /// Why there is no origin yet, in CarPlay's terms. A saved "planning around" town or a

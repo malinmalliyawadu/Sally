@@ -32,6 +32,9 @@ These replace every earlier decision about screens, tabs and looks:
 - **Opens on what today could be.** Not the land around him, not the log: an idea for the day.
 - **There is a map now**: Sally's own 3D relief of New Zealand, drawn by us, offline. It is not
   MapKit and never shows Apple or Google tiles. Directions still always open in the Maps app.
+  The one exception is CarPlay's Map tab (2026-12-16, "Yes, add it"): the fueling entitlement
+  allows no map Sally draws, only the system's point-of-interest template, so the car shows
+  Apple's map with Sally's pins on it. The phone never does.
 - **The trip log is automatic.** Sally notes overnight stops by herself, which needs the Always
   location permission. No other background tracking, nothing leaves the phone.
 - **Photos**: Google Places photos first, openly licensed Wikimedia Commons photos as the
@@ -105,7 +108,8 @@ it is usable right now, then the facts, with one Directions button. Settings ope
   (Caches/Land) up to about 500 MB, least recently used first out. The composer's viewpoint
   search runs across all cores and must stay deterministic: same place and light, same view.
 - CoreLocation for position, and visit monitoring for the trip log. MapKit only for
-  `MKDirections` ETAs, name lookups and opening Maps. No `Map` views.
+  `MKDirections` ETAs, name lookups, opening Maps and the map items behind CarPlay's pins. No
+  `Map` views.
 - Open-Meteo for tonight's weather (free, no key).
 - Google Places API (New) for place photos only (`App/Model/GooglePlaces.swift`,
   `PlacePictures.swift`). The key is in `Config/Secrets.xcconfig`, git-ignored; see
@@ -372,15 +376,18 @@ failing tests, no flaky tests. Every interactive element has an accessibility la
 
 ## CarPlay
 
-One CarPlay scene using the system templates (no map): a tab bar of lists. Today (the four
-answers, then today's ideas and Tonight), Saved (nearest first, within 50 km) and Find (the
+One CarPlay scene using the system templates: a tab bar. Today (the four answers, then
+today's ideas and Tonight), Map (the point-of-interest template: Today on Apple's map, up to 12
+pins: the best of each need, tonight's camp on its lamp, the day's ideas, then the next best of
+each need; moved away from the van, the needs rank from the middle of the map and things to
+see there stand in for the ideas), Saved (nearest first, within 50 km) and Find (the
 categories, each drilling into its ranked list). No typing in
 the car. Selecting a place starts directions in Maps on the car screen
 (`CPTemplateApplicationScene.open`), with the place's details waiting behind Maps. The
 fueling category allows list, grid, tab bar, information, point of interest, alert and
 action sheet templates, at most 3 templates deep including the root, and lists may be cut
 to 12 rows while driving. Code is in `App/CarPlay`: pure builders (`CarPlayContent`,
-`CarPlayDetails`) under a thin template layer, tested by `SallyTests`
+`CarPlayDetails`, `CarPlayMapContent`) under a thin template layer, tested by `SallyTests`
 (`xcodebuild test -scheme Sally -only-testing:SallyTests`, take the simulator lock first).
 
 The entitlement in `App/Sally.entitlements` is `com.apple.developer.carplay-fueling`.
@@ -428,6 +435,19 @@ app, and its frames can lag a second or two behind: screenshot again before conc
 
 Do not poke the simulator's private CarPlay switches again: an agent tried, got a
 black screen, and left the shared simulator's external display reconfigured.
+
+Seen on the CarPlay Simulator on 2026-12-16, about the point-of-interest template:
+- A point-of-interest template that is a tab's root shows no bar buttons (both sides were
+  tried), which is why the car's map has no lens switch. Chosen by Malin: "Today on a map".
+- Its delegate is called on CarPlay's connection queue, not the main thread, despite the SDK's
+  main-actor annotation: the isolation check trapped. `CarPlayMapRenderer` takes the region
+  there and hops to the main actor.
+- The map region is reported when a drag lifts and after each pan-button step and recentre,
+  not when a fling stops gliding.
+- The panel cuts a pin's lines at about 28 characters, so a camp puts its cost beside the
+  distance and gives "Check the signs on site" its own line.
+- Pins are drawn as the phone's map markers (ink in a paper ring), which keeps them visible on
+  Apple's dark map.
 
 Risk: Apple's fueling rules say the app cannot be just a list of stations and must be
 primarily designed for its category. Sally also lists camps, gyms and supermarkets, so
