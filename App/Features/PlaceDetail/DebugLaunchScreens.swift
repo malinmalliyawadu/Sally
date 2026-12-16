@@ -100,6 +100,7 @@ private struct DebugLaunchScreens: ViewModifier {
         case .settings: cover = .settings
         case .towns: cover = .towns
         case .saved: model.show(.search, route: .saved)
+        case .power, .powerSetup: break // Today pushes these itself.
         case nil: break
         }
     }

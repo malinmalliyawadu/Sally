@@ -75,13 +75,20 @@ Still standing from before:
 - **Maps hand-off goes straight to the routes** ("Skip the card", 2026-12-15). Selecting a
   place lands on Maps' route options with Go, never on a place card that needs another tap.
   Keep Sally's name on the destination where that is possible without the card.
+- **The van's power sits beside Directions** (2026-12-16). He asked to see "how much solar
+  im getting to know whetehr i need to topup either via shore power or plugging in my river
+  at the gym", then "we need this on carplay to". A glass pill beside Today's Directions shows
+  the solar watts, the River, or the top-up that is due (in sunlight), and opens the Power
+  screen; on CarPlay's Today, Power is the first row, on screen without scrolling ("power
+  needs to be 1 tap away from the today screen - dont want to have to scroll"). Its Power
+  list shows the batteries and the sun as bars. See "Power" under Data.
 - Prefer quality, simplicity, robustness and long-term maintainability over build cost.
 
 ## The shape of the app
 
 | Tab | What it is |
 |---|---|
-| **Today** | A pager of full-screen posters, one idea each: where to go, what to do there, where to sleep after. Late in the day the first poster is tonight's camp. Under the art, the four needs (shower, sleep, food, diesel) with their nearest distance, one tap from their list. |
+| **Today** | A pager of full-screen posters, one idea each: where to go, what to do there, where to sleep after. Late in the day the first poster is tonight's camp. Under the art, the four needs (shower, sleep, food, diesel) with their nearest distance, one tap from their list. Beside Directions, the power pill, which opens Power: the sun now and to come, whether to top up, the nearest gym and powered site, both batteries. |
 | **Map** | The 3D land. Pan, spin, tilt, pinch. A row of lenses (Sleep, See, Shower, Food, Diesel, Yours, then top-ups) decides what stands on it; cards along the bottom flick through them and the camera flies. After dark the land goes to night inks and camps glow like lamps. |
 | **Trip** | The wall: a poster for every stay, newest first, with the nights and the trail over the whole country. |
 | **Search** (detached) | Names, towns and his own places, offline. Empty, it browses the eight needs, his saved places and the import. |
@@ -110,7 +117,9 @@ it is usable right now, then the facts, with one Directions button. Settings ope
 - CoreLocation for position, and visit monitoring for the trip log. MapKit only for
   `MKDirections` ETAs, name lookups, opening Maps and the map items behind CarPlay's pins. No
   `Map` views.
-- Open-Meteo for tonight's weather (free, no key).
+- Open-Meteo for tonight's weather and the solar forecast (free, no key).
+- CoreBluetooth to hear the Victron solar controller's Instant Readout, and the EcoFlow IoT
+  Open API for the River 2 Pro (`App/Model/Power`). See "Power" under Data.
 - Google Places API (New) for place photos only (`App/Model/GooglePlaces.swift`,
   `PlacePictures.swift`). The key is in `Config/Secrets.xcconfig`, git-ignored; see
   `Config/Secrets.example.xcconfig`. Finding a place and listing its photos use the free
@@ -158,6 +167,26 @@ handoff. Never show a number that looks like a live price when it is not one.
 **Freedom camping is a legal matter.** Rules come from council bylaws and change. Every
 freedom or unknown-fee camp shows a short "Check the signs on site" line. Never state that
 camping is permitted; say what the data says and where it came from.
+
+**Power.** Malin's van has a Victron SmartSolar MPPT (2 x 100 W panels), an EcoFlow 12 V
+100 Ah LiFePO4 house battery and an EcoFlow River 2 Pro (Malin, 2026-12-16).
+- The controller is heard, never connected to: its Bluetooth Instant Readout, AES-CTR with
+  the key from VictronConnect's Product info (`VictronReadout` in SallyCore, tested against
+  Victron's published vector). It gives PV watts, the day's yield, battery volts and the
+  charge state. Scanning runs in short bursts and only while Sally is open on the phone or
+  in the car (`VanPower.activate`), more eagerly while a Power screen shows.
+- The house battery has no data link of its own (EcoFlow's FAQ), so Sally judges it from the
+  controller: float or storage is full, absorption nearly full, bulk with current charging,
+  otherwise LiFePO4 bands from the resting voltage. A Victron SmartShunt would give a real
+  percentage, and its record (0x02) is already decoded.
+- The River comes from the EcoFlow IoT Open API with Malin's developer keys (HMAC-SHA256
+  signed). Its figures are shown only when the device list says it is online, so cloud
+  values from hours ago never pass for live. Do not use EcoFlow's private app API or its
+  Bluetooth protocol.
+- The forecast is Open-Meteo's hourly shortwave radiation, turned into watt hours for the
+  panels with a yield share learned from the controller in bulk (`SolarArray`).
+- Readings older than 6 hours are ignored, and every figure shows how long ago it was heard.
+  Keys live in the Keychain; readings, the forecast and the panels in UserDefaults.
 
 ## Saved places
 
@@ -361,7 +390,9 @@ cd Packages/SallyCore && swift test
   `-sallyTilt <x>,<y>` to hold the posters'
   tilt (the simulator has no gyro), `-sallyLens <lens>`, `-sallySpan <km>`,
   `-sallyPitch <deg>` and `-sallyMapSelect <n>` on the map, `-sallySeedTrip`, `-sallyStay <n>`
-  and `-sallyClearTrip` on Trip. `App/Model/LaunchOptions.swift` documents every one.
+  and `-sallyClearTrip` on Trip, `-sallyPower <sunny|river|plugin|none>` to stand in for the
+  van's power and `-sallyScreen power|powerSetup` to open its screens.
+  `App/Model/LaunchOptions.swift` documents every one.
 - The status bar clock in a capture is only true from `simctl` or `sim.sh`; the simulator
   panel's own screenshots can show it in the wrong colour.
 
@@ -377,7 +408,8 @@ failing tests, no flaky tests. Every interactive element has an accessibility la
 ## CarPlay
 
 One CarPlay scene using the system templates: a tab bar. Today (the four answers, then
-today's ideas and Tonight), Map (the point-of-interest template: Today on Apple's map, up to 12
+today's ideas and Tonight, led by one Power row once power is set up, which opens a list
+with a bar for each battery and the sun, then the gym and a powered site to drive to), Map (the point-of-interest template: Today on Apple's map, up to 12
 pins: the best of each need, tonight's camp on its lamp, the day's ideas, then the next best of
 each need; moved away from the van, the needs rank from the middle of the map and things to
 see there stand in for the ideas), Saved (nearest first, within 50 km) and Find (the

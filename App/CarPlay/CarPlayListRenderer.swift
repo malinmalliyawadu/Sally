@@ -57,6 +57,7 @@ final class CarPlayListRenderer {
         row.accessoryType = item.showsDisclosure ? .disclosureIndicator : .none
         row.isEnabled = item.isEnabled
         row.handler = handler(for: item.action)
+        if let progress = item.progress { row.playbackProgress = progress }
         return row
     }
 
@@ -67,6 +68,7 @@ final class CarPlayListRenderer {
         if old.showsDisclosure != new.showsDisclosure { row.accessoryType = new.showsDisclosure ? .disclosureIndicator : .none }
         if old.isEnabled != new.isEnabled { row.isEnabled = new.isEnabled }
         if old.action != new.action { row.handler = handler(for: new.action) }
+        if old.progress != new.progress { row.playbackProgress = new.progress ?? 0 }
     }
 
     private func handler(for action: CarPlayAction) -> ((any CPSelectableListItem, @escaping () -> Void) -> Void)? {

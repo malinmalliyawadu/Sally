@@ -75,6 +75,7 @@ targets:
         GooglePlacesAPIKey: $(GOOGLE_PLACES_API_KEY)
         NSLocationWhenInUseUsageDescription: Sally uses your location to show the nearest showers, places to sleep, supermarkets and diesel, and how far away they are.
         NSLocationAlwaysAndWhenInUseUsageDescription: With Always, Sally notes where you stopped overnight by herself, so your trip log fills in without you opening the app. She only hears from the phone when you arrive somewhere or leave, never follows your drive, and nothing leaves your phone.
+        NSBluetoothAlwaysUsageDescription: Sally listens for your Victron solar controller's readings over Bluetooth, to show how much solar is coming in and how the house battery is. She never connects to it or changes anything.
         UIAppFonts:
           - Gabarito[wght].ttf
         LSApplicationQueriesSchemes:
